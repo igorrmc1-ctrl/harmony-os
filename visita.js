@@ -16,3 +16,6 @@ function pVisita(p){
    ${open.length||sold.length?'':`<button class="btn full" style="margin-top:10px" onclick="startQuoteFor('${p.id}')">${L('Armar cotización','Montar cotização')}</button>`}
    ${sec(L('Visitas anteriores','Visitas anteriores'),vis.map(x=>row(esc(x.q?qNames(x.q):x.l?x.l.map(y=>y.name).join(' + '):x.a.treatment||L('Visita','Visita')),fmtDate(x.d)+' · '+(x.q||x.l?L('realizado','realizado'):L('sin cierre','sem fechamento'))+(x.a&&x.a.notes?' · '+esc(x.a.notes):''),x.q?money(qTot(x.q)):x.l?money(x.l.reduce((t,y)=>t+(y.value_cents||0)/100,0)):'')))}
    ${past.length>3?`<div style="margin-top:8px">${b(all?L('Ver menos','Ver menos'):L('Ver todas','Ver todas')+' ('+past.length+')',`pvAll=${all?null:`'${p.id}'`};renderPTab()`,1)}</div>`:''}</div>`;}
+/* comenzar la atención directo desde la agenda, el panel o el menú de la cita */
+const attWord=a=>a.status==='completada'?L('Ver atención','Ver atendimento'):a.status==='en_consulta'?L('Continuar atención','Continuar atendimento'):L('Comenzar atención','Começar atendimento');
+apptFlowBtn=function(a,inRow){return ['cancelada','no_show'].includes(a.status)||!pById(a.patient_id)?'':`<button class="btn full ${a.status==='completada'?'ghost':''}" style="${inRow?'flex:1 0 100%;min-height:44px':'margin-bottom:8px'}" onclick="event.stopPropagation();startAtt('${a.id}')">${attWord(a)}</button>`;};
