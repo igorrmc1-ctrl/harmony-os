@@ -235,6 +235,7 @@
 <script src="atencion.js"></script>
 <script src="ventas.js"></script>
 <script src="visita.js"></script>
+<script src="base.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -275,7 +276,7 @@
         <!-- DASH -->
         <div id="dash" class="view">
           <div class="page-head"><h1><span data-i18n="hi">Bem-vinda</span> 👋</h1></div>
-          <div id="insBody"></div><div id="dashBody"></div>
+          <div id="todayBody"></div><div id="insBody"></div><div id="dashBody"></div>
         </div>
 
         <!-- PACIENTES -->
@@ -680,14 +681,15 @@ async function loadAll(){
     db.from('finance_settings').select('*').limit(1).maybeSingle(),
     db.from('product_costs').select('*').order('name',{ascending:true})
   ]);
+  loadBad([p,q,an,ap,ph,ex,fc,pc]);
   if(!p.error)patients=(p.data||[]).map(x=>({...x,procedures:(x.procedures||[]).sort((a,b)=>String(b.performed_at||'').localeCompare(String(a.performed_at||'')))}));
-  quotes=q.error?[]:(q.data||[]);
-  anamneses=an.error?[]:(an.data||[]);
-  appts=ap.error?[]:(ap.data||[]);
-  photos=ph.error?[]:(ph.data||[]);
-  expenses=ex.error?[]:(ex.data||[]);
+  if(!q.error)quotes=q.data||[];
+  if(!an.error)anamneses=an.data||[];
+  if(!ap.error)appts=ap.data||[];
+  if(!ph.error)photos=ph.data||[];
+  if(!ex.error)expenses=ex.data||[];
   if(!fc.error&&fc.data)finSettings={...finSettings,...fc.data};
-  productCosts=pc.error?[]:(pc.data||[]);
+  if(!pc.error)productCosts=pc.data||[];
   await buildAvatars();
   renderAll();
 }
@@ -921,12 +923,9 @@ async function confirmCloseQuote(){
     if(pat){if(!pat.procedures)pat.procedures=[];recs.forEach(r=>pat.procedures.unshift({id:'pr'+Date.now()+Math.random(),...r}));}
     Object.assign(cqQuote,end);
   }else{
-    const {error:e1}=await db.from('procedures').insert(recs);
-    if(e1){if(btn)btn.disabled=false;alert(e1.message);return;}
-    const {error:e2}=await db.from('quotes').update(end).eq('id',cqQuote.id);
-    if(e2){if(btn)btn.disabled=false;alert(e2.message);return;}
+    if(!await saleCommit(cqQuote.id,recs,end)){if(btn)btn.disabled=false;return;}
     await loadAll();
-    currentPatient=patients.find(p=>p.id===currentPatient.id)||currentPatient;
+    currentPatient=pById(sq.patient_id)||currentPatient;
   }
   await attDone(sq.patient_id);await saleDone(sq);
   closeCqModal();renderDetail();renderDash();renderFinance();renderFlow();renderAgenda();toast(L('¡Cotización cerrada y procedimientos registrados! ✅','Cotização fechada e procedimentos registrados! ✅'));saleReturn(sq.patient_id,sn);
@@ -1137,13 +1136,13 @@ function dashWa(id){const p=patients.find(x=>x.id===id);if(p&&p.phone)window.ope
 function renderDash(){
   const el=document.getElementById('dashBody');if(!el)return;
   const today=localISO(new Date()),week=weekOf(today),mm=today.slice(0,7);
-  renderInsights();
+  renderToday();renderInsights();
   const daysAgo=d=>Math.floor((Date.now()-new Date(d).getTime())/86400000);
 
   /* citas de hoy (KPI) + próximas citas (lista, independente do dia) */
   const todayAppts=appts.filter(a=>a.status!=='cancelada'&&localISO(new Date(a.starts_at))===today)
     .sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)));
-  const upcoming=appts.filter(a=>a.status!=='cancelada'&&localISO(new Date(a.starts_at))>=today)
+  const upcoming=appts.filter(a=>live(a)&&localISO(new Date(a.starts_at))>today)
     .sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))).slice(0,6);
   const tomorrow=localISO(new Date(Date.now()+86400000));
   const dayLabel=iso=>{const d=localISO(new Date(iso));return d===today?L('Hoy','Hoje'):d===tomorrow?L('Mañana','Amanhã'):fmtDate(d);};
@@ -1200,14 +1199,7 @@ function renderDash(){
         ${isToday&&p&&live(a)?`<button class="btn sm st" onclick="event.stopPropagation();startAtt('${a.id}')">${a.status==='en_consulta'?L('Continuar','Continuar'):L('Comenzar','Começar')}</button>`:`<span class="st stag" style="${stC[a.status]||''}">${stl(a.status)}</span>`}</div>`;
     }).join(''):`<div class="empty">${L('Sin citas próximas — buen momento para follow-ups ✨','Sem consultas próximas — bom momento para follow-ups ✨')}</div>`}
   </div>
-  <div class="card" style="margin-top:12px">
-    <div class="section-t" style="margin:0 0 4px"><span>✅ ${L('Para hoy','Para hoje')}</span></div>
-    ${acts.length?acts.map(a=>`<div class="act-row"><span class="ic">${a.ic}</span><span>${a.t}</span><button class="btn sm ghost" onclick="${a.fn}">${a.cta}</button></div>`).join(''):`<div class="empty">${L('Todo al día ✓','Tudo em dia ✓')}</div>`}
-  </div>
-  ${bdays.length?`<div class="card" style="margin-top:12px">
-    <div class="section-t" style="margin:0 0 4px"><span>🎂 ${L('Cumpleaños de la semana','Aniversários da semana')}</span></div>
-    <div>${bdays.map(p=>`<span class="bday" onclick="dashWa('${p.id}')">🎂 ${p.full_name} · ${String(p.birth_date).slice(8,10)}/${String(p.birth_date).slice(5,7)}${p.phone?' · 💬':''}</span>`).join('')}</div>
-  </div>`:''}`;
+  `;
 }
 /* ============ FINANCEIRO (margem + relatórios) ============ */
 const FEE_LABEL={efectivo:'Efectivo',debito:'Débito',transferencia:'Transferencia',credito:'Crédito (1x)','credito-3msi':'Crédito · 3 MSI','credito-6msi':'Crédito · 6 MSI'};
@@ -1391,7 +1383,7 @@ function renderPatients(){
   const el=document.getElementById('plist');if(!el)return;
   const q=(document.getElementById('q').value||'').toLowerCase();
   const list=patients.filter(p=>(p.full_name||'').toLowerCase().includes(q)||(p.phone||'').includes(q));
-  document.getElementById('plistEmpty').style.display=patients.length?'none':'block';
+  document.getElementById('plistEmpty').style.display=patients.length||document.querySelector('#loadBar.show')?'none':'block';
   el.innerHTML=list.map(p=>{const spent=(p.procedures||[]).reduce((a,b)=>a+(b.value_cents||0)/100,0);
     return `<div class="card pcard" onclick="openDetail('${p.id}')"><div class="avatar">${avatarHTML(p)}</div>
       <div><div class="nm">${esc(p.full_name)}${flagOf(p)}${p.vip?'<span class="vip">VIP</span>':''}</div><div class="mt">${(p.procedures||[]).length} ${tr('procs_n')}${p.skin_type?' · '+p.skin_type:''}</div></div>
@@ -1915,6 +1907,7 @@ function renderAgenda(){
 }
 let editingApptId=null;
 function openApptModal(){
+  apptClean();
   editingApptId=null;
   document.getElementById('ovApptTitle').textContent=L('Nueva cita','Nova consulta');
   const sel=document.getElementById('apPatient');
@@ -1925,6 +1918,7 @@ function openApptModal(){
   document.getElementById('ovAppt').classList.add('show');
 }
 function openEditApptModal(){
+  apptClean();
   if(!curAppt)return;
   editingApptId=curAppt.id;
   document.getElementById('ovApptTitle').textContent=L('Editar cita','Editar consulta');
@@ -1944,6 +1938,7 @@ function openEditApptModal(){
 async function saveAppt(){
   const date=document.getElementById('apDate').value,time=document.getElementById('apTime').value;
   if(!date||!time)return;
+  if(!apptFree(date,time,parseInt(document.getElementById('apDur').value,10)||60,document.getElementById('apPatient').value,editingApptId))return;
   const rec={patient_id:document.getElementById('apPatient').value||null,
     starts_at:new Date(date+'T'+time).toISOString(),
     duration_min:parseInt(document.getElementById('apDur').value,10)||60,
