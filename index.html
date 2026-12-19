@@ -1196,8 +1196,8 @@ function renderDash(){
       return `<div class="today-row" onclick="openApptAct('${a.id}')">
         <div class="tm">${timeOf(a.starts_at)}<div style="font-size:9.5px;font-weight:600;color:${isToday?'var(--rose2)':'var(--muted)'};letter-spacing:.3px">${dayLabel(a.starts_at)}</div></div>
         ${p?`<div class="avatar" style="width:34px;height:34px;font-size:13px">${avatarHTML(p)}</div>`:''}
-        <div><div class="tn">${p?p.full_name:'—'}</div><div class="tt">${a.treatment||''}${p&&!anamneseFor(p.id)?' · <span style="color:#d98e2b">⚠ '+L('sin anamnesis','sem anamnese')+'</span>':''}</div></div>
-        <span class="st stag" style="${stC[a.status]||''}">${a.status}</span></div>`;
+        <div><div class="tn">${p?esc(p.full_name):'—'}</div><div class="tt">${a.treatment||''}${p&&!anamneseFor(p.id)?' · <span style="color:#d98e2b">⚠ '+L('sin anamnesis','sem anamnese')+'</span>':''}</div></div>
+        ${isToday&&p&&live(a)?`<button class="btn sm st" onclick="event.stopPropagation();startAtt('${a.id}')">${a.status==='en_consulta'?L('Continuar','Continuar'):L('Comenzar','Começar')}</button>`:`<span class="st stag" style="${stC[a.status]||''}">${stl(a.status)}</span>`}</div>`;
     }).join(''):`<div class="empty">${L('Sin citas próximas — buen momento para follow-ups ✨','Sem consultas próximas — bom momento para follow-ups ✨')}</div>`}
   </div>
   <div class="card" style="margin-top:12px">
@@ -1906,11 +1906,11 @@ function renderAgenda(){
   const list=apptsOn(agDate);
   const unconf=list.filter(a=>a.status==='programada').length;
   el.innerHTML=(agDate===today&&unconf?`<div class="banner">📋 ${unconf} ${L('cita(s) por confirmar hoy — toca cada una y envía el WhatsApp.','consulta(s) por confirmar hoje — toque em cada uma e envie o WhatsApp.')}</div>`:'')+
-   (list.length?list.map(a=>{const p=patientOf(a);return `<div class="card appt2" onclick="openApptAct('${a.id}')">
+   (list.length?list.map(a=>{const p=patientOf(a);return `<div class="card appt2" style="flex-wrap:wrap" onclick="openApptAct('${a.id}')">
       <div class="at">${timeOf(a.starts_at)}<small>${a.duration_min}min</small></div>
       <div class="avatar" style="width:38px;height:38px;font-size:14px">${p?avatarHTML(p):'?'}</div>
-      <div style="min-width:0"><div style="font-size:14.5px;font-weight:600">${p?p.full_name:L('(sin paciente)','(sem paciente)')}</div><div style="font-size:12px;color:var(--muted)">${a.treatment||''}</div></div>
-      <span class="stbadge st-${a.status}" style="margin-left:auto">${stl(a.status)}</span></div>`;}).join('')
+      <div style="min-width:0"><div style="font-size:14.5px;font-weight:600">${p?esc(p.full_name):L('(sin paciente)','(sem paciente)')}</div><div style="font-size:12px;color:var(--muted)">${a.treatment||''}</div></div>
+      <span class="stbadge st-${a.status}" style="margin-left:auto">${stl(a.status)}</span>${apptFlowBtn(a,true)}</div>`;}).join('')
     :`<div class="empty">${L('Sin citas este día.','Sem consultas neste dia.')}</div>`);
 }
 let editingApptId=null;
