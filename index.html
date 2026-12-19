@@ -232,6 +232,7 @@
     .mobilenav a{flex:1;text-align:center;color:var(--muted);font-size:10.5px;cursor:pointer;} .mobilenav a .ic{display:block;font-size:19px;margin-bottom:3px;} .mobilenav a.active{color:var(--rose2);}
   }
 </style>
+<script src="atencion.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -272,7 +273,7 @@
         <!-- DASH -->
         <div id="dash" class="view">
           <div class="page-head"><h1><span data-i18n="hi">Bem-vinda</span> 👋</h1></div>
-          <div id="dashBody"></div>
+          <div id="insBody"></div><div id="dashBody"></div>
         </div>
 
         <!-- PACIENTES -->
@@ -291,6 +292,7 @@
         <!-- COTIZADOR -->
         <div id="cot" class="view">
           <div class="page-head"><h1 data-i18n="quoter">Cotizador</h1></div>
+          <div id="flowSteps"></div><div id="flowList" style="display:none"></div>
           <div class="cot-wrap">
             <div class="card" id="catalogPanel"></div>
             <div class="card cart">
@@ -312,10 +314,13 @@
                 <div class="tot-row grand"><span>Total</span><span class="v" id="tTotal">$0 MXN</span></div>
                 <div class="muted" id="tMsi" style="font-size:11.5px;text-align:right;min-height:15px"></div>
               </div>
-              <button class="btn full" id="saveQuoteBtn" style="margin-top:12px" onclick="saveQuote()" data-i18n="save_quote">Guardar cotização</button>
+              <button class="btn full" id="saveQuoteBtn" style="margin-top:12px" onclick="saveQuote(true)" data-i18n="accepted">La paciente aceptó</button><button class="btn ghost full" style="margin-top:8px" onclick="saveQuote()" data-i18n="save_quote">Guardar cotização</button>
             </div>
           </div>
         </div>
+
+        <!-- ATENCIÓN -->
+        <div id="att" class="view"><div id="attBody"></div></div>
 
         <!-- AGENDA -->
         <div id="age" class="view">
@@ -596,13 +601,13 @@ const initials=n=>(n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCa
 const fmtDate=d=>{if(!d)return '—';const p=String(d).slice(0,10).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0].slice(2)}`:d;};
 
 /* ============ i18n ============ */
-const T={pt:{chg_pass:'Alterar senha',nav_dash:'Dashboard',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Financeiro',role:'Administradora',logout:'Sair',search:'Buscar paciente...',hi:'Bem-vinda',k_act:'Pacientes',k_proc:'Procedimentos',k_rev:'Receita',k_quotes:'Cotizações',patients:'Pacientes',new_pat:'Novo paciente',no_pat:'Nenhum paciente ainda. Clique em "Novo paciente" para começar.',back:'Voltar',new_proc:'Registrar procedimento',f_name:'Nome',f_birth:'Nascimento',f_phone:'Telefone',f_email:'Email',f_instagram:'Instagram',need_pat_min:'Adicione nome, telefone e ao menos e-mail ou Instagram.',f_skin:'Tipo de pele',f_proc:'Procedimento',f_product:'Produto / marca',f_lot:'Lote',f_qty:'Quantidade aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Custo do produto (MXN)',new_expense:'Nova despesa',cancel:'Cancelar',save:'Salvar',soon_t:'Em construção',soon_d:'A Agenda entra na próxima fatia.',skin:'Tipo de pele',allergy:'Alergias',tl:'Histórico de tratamentos',add_proc:'+ Procedimento',procs_n:'procedimentos',quoter:'Cotizador',quote:'Cotização',clear:'Limpar',f_patient:'Paciente',cart_empty:'Toque em + nos tratamentos para montar a proposta.',f_disc:'Desconto (MXN)',f_reason:'Motivo do desconto',f_pay:'Forma de pagamento',subtotal:'Subtotal',discount:'Desconto',save_quote:'Guardar cotização',quotes_t:'Cotizações',no_quotes:'Nenhuma cotização ainda.',saved:'Cotização salva! ✅',pat_saved:'Paciente salvo ✅',proc_saved:'Procedimento registrado ✅',no_patient:'Sem paciente',login_sub:'Entre para acessar a sua clínica',lbl_email:'E-mail',lbl_pass:'Senha',enter:'Entrar',create:'Criar conta',first:'Primeira vez?',have:'Já tem conta?',need_items:'Adicione ao menos um tratamento.',need_reason:'Descreva o motivo do desconto.',anam_do:'Realizar anamnese',anam_view:'Ver / editar',anam_done:'Assinada em',anam_img:'Uso de imagem autorizado',anam_none:'Anamnese pendente — realize na primeira consulta.',new_appt:'Nova consulta',f_date:'Data',f_time:'Hora',f_dur:'Duração (min)',f_treat:'Tratamento',f_notes:'Notas',k_today:'Consultas hoje',v_day:'Dia',v_week:'Semana'},
-       es:{chg_pass:'Cambiar contraseña',nav_dash:'Panel',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Finanzas',role:'Administradora',logout:'Salir',search:'Buscar paciente...',hi:'Bienvenida',k_act:'Pacientes',k_proc:'Procedimientos',k_rev:'Ingresos',k_quotes:'Cotizaciones',patients:'Pacientes',new_pat:'Nuevo paciente',no_pat:'Aún no hay pacientes. Haz clic en "Nuevo paciente" para empezar.',back:'Volver',new_proc:'Registrar procedimiento',f_name:'Nombre',f_birth:'Nacimiento',f_phone:'Teléfono',f_email:'Correo',f_instagram:'Instagram',need_pat_min:'Agrega nombre, teléfono y al menos correo o Instagram.',f_skin:'Tipo de piel',f_proc:'Procedimiento',f_product:'Producto / marca',f_lot:'Lote',f_qty:'Cantidad aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Costo del producto (MXN)',new_expense:'Nuevo gasto',cancel:'Cancelar',save:'Guardar',soon_t:'En construcción',soon_d:'La Agenda llega en la próxima fase.',skin:'Tipo de piel',allergy:'Alergias',tl:'Historial de tratamientos',add_proc:'+ Procedimiento',procs_n:'procedimientos',quoter:'Cotizador',quote:'Cotización',clear:'Limpiar',f_patient:'Paciente',cart_empty:'Toca + en los tratamientos para armar la propuesta.',f_disc:'Descuento (MXN)',f_reason:'Motivo del descuento',f_pay:'Forma de pago',subtotal:'Subtotal',discount:'Descuento',save_quote:'Guardar cotización',quotes_t:'Cotizaciones',no_quotes:'Aún no hay cotizaciones.',saved:'¡Cotización guardada! ✅',pat_saved:'Paciente guardado ✅',proc_saved:'Procedimiento registrado ✅',no_patient:'Sin paciente',login_sub:'Entra para acceder a tu clínica',lbl_email:'Correo',lbl_pass:'Contraseña',enter:'Entrar',create:'Crear cuenta',first:'¿Primera vez?',have:'¿Ya tienes cuenta?',need_items:'Agrega al menos un tratamiento.',need_reason:'Describe el motivo del descuento.',anam_do:'Realizar anamnesis',anam_view:'Ver / editar',anam_done:'Firmada el',anam_img:'Uso de imagen autorizado',anam_none:'Anamnesis pendiente — realízala en la primera consulta.',new_appt:'Nueva cita',f_date:'Fecha',f_time:'Hora',f_dur:'Duración (min)',f_treat:'Tratamiento',f_notes:'Notas',k_today:'Citas hoy',v_day:'Día',v_week:'Semana'}};
+const T={pt:{accepted:'A paciente aceitou',chg_pass:'Alterar senha',nav_dash:'Dashboard',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Financeiro',role:'Administradora',logout:'Sair',search:'Buscar paciente...',hi:'Bem-vinda',k_act:'Pacientes',k_proc:'Procedimentos',k_rev:'Receita',k_quotes:'Cotizações',patients:'Pacientes',new_pat:'Novo paciente',no_pat:'Nenhum paciente ainda. Clique em "Novo paciente" para começar.',back:'Voltar',new_proc:'Registrar procedimento',f_name:'Nome',f_birth:'Nascimento',f_phone:'Telefone',f_email:'Email',f_instagram:'Instagram',need_pat_min:'Adicione nome, telefone e ao menos e-mail ou Instagram.',f_skin:'Tipo de pele',f_proc:'Procedimento',f_product:'Produto / marca',f_lot:'Lote',f_qty:'Quantidade aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Custo do produto (MXN)',new_expense:'Nova despesa',cancel:'Cancelar',save:'Salvar',soon_t:'Em construção',soon_d:'A Agenda entra na próxima fatia.',skin:'Tipo de pele',allergy:'Alergias',tl:'Histórico de tratamentos',add_proc:'+ Procedimento',procs_n:'procedimentos',quoter:'Cotizador',quote:'Cotização',clear:'Limpar',f_patient:'Paciente',cart_empty:'Toque em + nos tratamentos para montar a proposta.',f_disc:'Desconto (MXN)',f_reason:'Motivo do desconto',f_pay:'Forma de pagamento',subtotal:'Subtotal',discount:'Desconto',save_quote:'Guardar cotização',quotes_t:'Cotizações',no_quotes:'Nenhuma cotização ainda.',saved:'Cotização salva! ✅',pat_saved:'Paciente salvo ✅',proc_saved:'Procedimento registrado ✅',no_patient:'Sem paciente',login_sub:'Entre para acessar a sua clínica',lbl_email:'E-mail',lbl_pass:'Senha',enter:'Entrar',create:'Criar conta',first:'Primeira vez?',have:'Já tem conta?',need_items:'Adicione ao menos um tratamento.',need_reason:'Descreva o motivo do desconto.',anam_do:'Realizar anamnese',anam_view:'Ver / editar',anam_done:'Assinada em',anam_img:'Uso de imagem autorizado',anam_none:'Anamnese pendente — realize na primeira consulta.',new_appt:'Nova consulta',f_date:'Data',f_time:'Hora',f_dur:'Duração (min)',f_treat:'Tratamento',f_notes:'Notas',k_today:'Consultas hoje',v_day:'Dia',v_week:'Semana'},
+       es:{accepted:'La paciente aceptó',chg_pass:'Cambiar contraseña',nav_dash:'Panel',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Finanzas',role:'Administradora',logout:'Salir',search:'Buscar paciente...',hi:'Bienvenida',k_act:'Pacientes',k_proc:'Procedimientos',k_rev:'Ingresos',k_quotes:'Cotizaciones',patients:'Pacientes',new_pat:'Nuevo paciente',no_pat:'Aún no hay pacientes. Haz clic en "Nuevo paciente" para empezar.',back:'Volver',new_proc:'Registrar procedimiento',f_name:'Nombre',f_birth:'Nacimiento',f_phone:'Teléfono',f_email:'Correo',f_instagram:'Instagram',need_pat_min:'Agrega nombre, teléfono y al menos correo o Instagram.',f_skin:'Tipo de piel',f_proc:'Procedimiento',f_product:'Producto / marca',f_lot:'Lote',f_qty:'Cantidad aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Costo del producto (MXN)',new_expense:'Nuevo gasto',cancel:'Cancelar',save:'Guardar',soon_t:'En construcción',soon_d:'La Agenda llega en la próxima fase.',skin:'Tipo de piel',allergy:'Alergias',tl:'Historial de tratamientos',add_proc:'+ Procedimiento',procs_n:'procedimientos',quoter:'Cotizador',quote:'Cotización',clear:'Limpiar',f_patient:'Paciente',cart_empty:'Toca + en los tratamientos para armar la propuesta.',f_disc:'Descuento (MXN)',f_reason:'Motivo del descuento',f_pay:'Forma de pago',subtotal:'Subtotal',discount:'Descuento',save_quote:'Guardar cotización',quotes_t:'Cotizaciones',no_quotes:'Aún no hay cotizaciones.',saved:'¡Cotización guardada! ✅',pat_saved:'Paciente guardado ✅',proc_saved:'Procedimiento registrado ✅',no_patient:'Sin paciente',login_sub:'Entra para acceder a tu clínica',lbl_email:'Correo',lbl_pass:'Contraseña',enter:'Entrar',create:'Crear cuenta',first:'¿Primera vez?',have:'¿Ya tienes cuenta?',need_items:'Agrega al menos un tratamiento.',need_reason:'Describe el motivo del descuento.',anam_do:'Realizar anamnesis',anam_view:'Ver / editar',anam_done:'Firmada el',anam_img:'Uso de imagen autorizado',anam_none:'Anamnesis pendiente — realízala en la primera consulta.',new_appt:'Nueva cita',f_date:'Fecha',f_time:'Hora',f_dur:'Duración (min)',f_treat:'Tratamiento',f_notes:'Notas',k_today:'Citas hoy',v_day:'Día',v_week:'Semana'}};
 const tr=k=>T[lang][k]||k;
 function setLang(l){lang=l;document.getElementById('pt').classList.toggle('on',l==='pt');document.getElementById('es').classList.toggle('on',l==='es');
   document.querySelectorAll('[data-i18n]').forEach(e=>{const k=e.getAttribute('data-i18n');if(T[l][k])e.textContent=T[l][k];});
   document.querySelectorAll('[data-i18n-ph]').forEach(e=>{const k=e.getAttribute('data-i18n-ph');if(T[l][k])e.placeholder=T[l][k];});
-  refreshLoginTexts();renderPatients();renderCatalog();renderCart();renderPatientSelect();renderAgenda();renderFinance();if(currentPatient)renderDetail();document.documentElement.lang=l;}
+  refreshLoginTexts();renderPatients();renderCatalog();renderCart();renderPatientSelect();renderAgenda();renderFinance();if(currentPatient)renderDetail();if(att)renderAtt();renderFlow();if(patients.length)renderDash();document.documentElement.lang=l;}
 /* authMode: login | forgot (pedir link) | newpass (definir senha nova) */
 function refreshLoginTexts(){const $=i=>document.getElementById(i);if(!$('loginSub'))return;const m=authMode;
   $('loginSub').textContent=m==='login'?tr('login_sub'):m==='forgot'?L('Te enviaremos un enlace para crear una nueva contraseña','Vamos enviar um link para você criar uma nova senha'):L('Crea tu nueva contraseña','Crie a sua nova senha');
@@ -773,18 +778,20 @@ function renderPatientSelect(){
   sel.innerHTML=`<option value="">— ${tr('no_patient')} —</option>`+patients.map(p=>`<option value="${p.id}">${p.full_name}</option>`).join('');
   if(cur)sel.value=cur;
 }
-async function saveQuote(){
+async function saveQuote(accepted){
   if(!cart.length){toast(tr('need_items'));return;}
   const s=subTotal(),d=Math.min(discVal(),s);
   const reason=document.getElementById('qReason').value.trim();
   if(d>0&&!reason){toast(tr('need_reason'));return;}
+  if(accepted===true&&!document.getElementById('qPatient').value){toast(L('Elige la paciente.','Escolha a paciente.'));return;}
+  let newId='q'+Date.now();
   const rec={patient_id:document.getElementById('qPatient').value||null,
     items:cart.map(l=>({id:l.id,name:l.name,price:l.price,qty:l.qty})),
     subtotal_cents:s*100,discount_cents:d*100,discount_reason:reason||null,
     total_cents:(s-d)*100,payment_method:document.getElementById('qPay').value,status:'propuesta'};
-  if(DEMO){quotes.unshift({id:'q'+Date.now(),...rec,created_at:new Date().toISOString()});}
-  else{const btn=document.getElementById('saveQuoteBtn');btn.disabled=true;const{error}=await db.from('quotes').insert(rec);btn.disabled=false;if(error){alert(error.message);return;}await loadAll();}
-  clearCart();renderDash();toast(tr('saved'));
+  if(DEMO){quotes.unshift({id:newId,...rec,created_at:new Date().toISOString()});}
+  else{const btn=document.getElementById('saveQuoteBtn');btn.disabled=true;const{data,error}=await db.from('quotes').insert(rec).select('id').single();btn.disabled=false;if(error){alert(error.message);return;}newId=data.id;await loadAll();}
+  clearCart();renderDash();renderFlow();toast(tr('saved'));if(accepted===true)flowClose(newId);
 }
 
 /* ============ FECHAR COTIZAÇÃO → PROCEDIMENTOS ============ */
@@ -794,6 +801,9 @@ let cqQuote=null,cqRows=[],cqScanIdx=null,cqScanning=false;
 function openCloseQuote(qid){
   cqQuote=quotes.find(q=>q.id===qid);if(!cqQuote)return;
   cqRows=(cqQuote.items||[]).map(it=>({...it,product:'',lot:'',qtyApplied:'',area:'',finalPrice:it.price*it.qty,cost:'',insumoId:'',insumoQty:''}));
+  /* reparte el descuento de la propuesta entre los tratamientos */
+  const full=cqRows.reduce((a,x)=>a+x.finalPrice,0),tot=Math.round((cqQuote.total_cents||0)/100);let left=tot;
+  if(full>0&&tot<full)cqRows.forEach((x,i)=>{x.finalPrice=i===cqRows.length-1?left:Math.round(x.finalPrice*tot/full);left-=x.finalPrice;});
   renderCloseQuoteModal();
   document.getElementById('ovCloseQuote').classList.add('show');
 }
@@ -825,7 +835,7 @@ function cqCalcCost(i){
 }
 function renderCloseQuoteModal(){
   const el=document.getElementById('closeQuoteBody');if(!el||!cqQuote)return;
-  el.innerHTML=`<h3>${L('Fechar cotización','Fechar cotização')}</h3>
+  el.innerHTML=`<h3>${L('Registrar tratamiento','Registrar tratamento')}</h3>
     <div class="wz-sub" style="margin-bottom:10px">${L('Confirma lo realmente aplicado en cada tratamiento — puedes escribir o escanear la caja del producto.','Confirme o que foi realmente aplicado em cada tratamento — você pode digitar ou escanear a caixa do produto.')}</div>
     ${cqRows.map((r,i)=>`<div class="field" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)">
       <div style="display:flex;align-items:center;gap:6px"><label style="flex:1;margin:0">${r.name}</label><span class="rm" style="cursor:pointer;font-size:12px" onclick="cqRemoveRow(${i})">✕ ${L('quitar','remover')}</span></div>
@@ -856,7 +866,7 @@ function renderCloseQuoteModal(){
     </div>
     <div class="wz-sub" style="margin-bottom:4px">${L('¿La paciente decidió hacer algo más hoy (otra zona, otro producto)? Agrégalo aquí — no hace falta crear una cotización nueva.','A paciente decidiu fazer mais alguma coisa hoje (outra zona, outro produto)? Adicione aqui — não precisa criar uma cotização nova.')}</div>
     <div class="tot-row grand"><span>${L('Total a cobrar','Total a cobrar')}</span><span class="v">${money(cqRows.reduce((a,r)=>a+(r.finalPrice||0),0))}</span></div>
-    <div class="modal-actions"><button class="btn ghost" onclick="closeCqModal()">${L('Cancelar','Cancelar')}</button><button class="btn" id="cqConfirmBtn" onclick="confirmCloseQuote()">${L('Fechar y registrar','Fechar e registrar')}</button></div>`;
+    <div class="modal-actions"><button class="btn ghost" onclick="closeCqModal()">${L('Cancelar','Cancelar')}</button><button class="btn" id="cqConfirmBtn" onclick="confirmCloseQuote()">${L('Cerrar y registrar','Fechar e registrar')}</button></div>`;
   cqRows.forEach((r,i)=>{const sel=document.getElementById('cqInsumo_'+i);if(sel&&r.insumoId)sel.value=r.insumoId;if(r.insumoId&&r.insumoQty)cqCalcCost(i);});
 }
 function cqRemoveRow(i){cqSync();cqRows.splice(i,1);renderCloseQuoteModal();}
@@ -895,7 +905,7 @@ async function confirmCloseQuote(){
   if(!cqQuote)return;
   cqSync();
   if(!cqRows.length){toast(L('Agrega al menos un tratamiento.','Adicione ao menos um tratamento.'));return;}
-  const today=new Date().toISOString().slice(0,10);
+  const today=localISO(new Date());
   const recs=cqRows.map(r=>({patient_id:cqQuote.patient_id,name:r.name,
     product:[r.product,r.lot?('Lote '+r.lot):''].filter(Boolean).join(' · ')||null,
     applied_qty:r.qtyApplied||null,area:r.area||null,
@@ -913,7 +923,8 @@ async function confirmCloseQuote(){
     await loadAll();
     currentPatient=patients.find(p=>p.id===currentPatient.id)||currentPatient;
   }
-  closeCqModal();renderDetail();renderDash();renderFinance();toast(L('¡Cotización cerrada y procedimientos registrados! ✅','Cotização fechada e procedimentos registrados! ✅'));
+  await attDone(cqQuote.patient_id);
+  closeCqModal();renderDetail();renderDash();renderFinance();renderFlow();renderAgenda();toast(L('¡Cotización cerrada y procedimientos registrados! ✅','Cotização fechada e procedimentos registrados! ✅'));
 }
 
 /* ============ ANAMNESE (Prontuário) ============ */
@@ -1095,7 +1106,7 @@ async function saveAnamnese(){
     btn.disabled=false;if(error){alert(error.message);return;}
     await loadAll();
   }
-  closeWizard();currentPatient=patients.find(p=>p.id===wzPatientId)||currentPatient;renderDetail();toast(wzt('saved'));
+  closeWizard();currentPatient=patients.find(p=>p.id===wzPatientId)||currentPatient;renderDetail();if(att&&att.pid===wzPatientId){renderAtt();show('att');}toast(wzt('saved'));
 }
 /* alertas clínicos derivados */
 function anamneseFor(pid){return anamneses.find(a=>a.patient_id===pid);}
@@ -1121,6 +1132,7 @@ function dashWa(id){const p=patients.find(x=>x.id===id);if(p&&p.phone)window.ope
 function renderDash(){
   const el=document.getElementById('dashBody');if(!el)return;
   const today=localISO(new Date()),week=weekOf(today),mm=today.slice(0,7);
+  renderInsights();
   const daysAgo=d=>Math.floor((Date.now()-new Date(d).getTime())/86400000);
 
   /* citas de hoy (KPI) + próximas citas (lista, independente do dia) */
@@ -1402,10 +1414,10 @@ function renderDetail_legacy(){
     <div class="section-t"><span>${tr('quotes_t')}</span><button class="btn sm ghost" onclick="startQuoteFor('${p.id}')">+ ${tr('quote')}</button></div>
     <div>${pQuotes.map(qq=>`<div class="quote-row"><span class="stag">${qq.status||'propuesta'}</span><span class="qd">${fmtDate(qq.created_at)}</span><span>${(qq.items||[]).length} items</span><span class="qt">${money((qq.total_cents||0)/100)}</span></div>`).join('')||`<div class="empty">${tr('no_quotes')}</div>`}</div>`;
 }
-function startQuoteFor(pid){show('cot');const sel=document.getElementById('qPatient');sel.value=pid;}
+function startQuoteFor(pid){flowTab='cot';show('cot');const sel=document.getElementById('qPatient');sel.value=pid;}
 function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('show'));document.getElementById(v).classList.add('show');
   document.querySelectorAll('.nav a,.mobilenav a').forEach(a=>a.classList.toggle('active',a.dataset.view===v));
-  if(v==='dash')renderDash();if(v==='age')renderAgenda();if(v==='fin')renderFinance();document.querySelector('.content').scrollTop=0;}
+  if(v==='cot')renderFlow();if(v==='dash')renderDash();if(v==='age')renderAgenda();if(v==='fin')renderFinance();document.querySelector('.content').scrollTop=0;}
 let editingPatientId=null;
 function openPatientModal(){
   editingPatientId=null;
@@ -1454,7 +1466,7 @@ document.getElementById('qPay').addEventListener('change',renderTotals);
 /* ============ PATIENT CANVAS (Fatia 2.1) ============ */
 const L=(es,pt)=>lang==='pt'?pt:es;
 const CYCLES=[
- {key:'tox',label:'Toxina',m:/toxina|botox|baby/i,days:120},
+ {key:'tox',label:'Toxina',m:/toxina|botox|baby|tercio/i,days:120},
  {key:'skin',label:'Skinbooster / PDRN',m:/skinbooster|pdrn|rejuran|niacinamida/i,days:180},
  {key:'bio',label:'Bioestimulador',m:/sculptra|radiesse|bioestim/i,days:365},
  {key:'fill',label:'Relleno / Armonización',m:/relleno|preench|armoniza/i,days:365}
@@ -1531,7 +1543,8 @@ function renderDetail(){
       ${urgent?`<div class="clock" style="margin-top:8px"><div class="ring" style="background:${urgent.status==='over'?'rgba(230,120,120,.14)':'rgba(201,166,107,.15)'}">🕐</div><div><div class="cn">${urgent.c.label}</div><div class="cs">${urgent.status==='over'?L('vencido hace ','vencido há ')+(-urgent.left)+L(' días',' dias'):L('vence en ','vence em ')+urgent.left+L(' días',' dias')}</div></div></div>`:''}
       <div style="display:flex;gap:8px;margin-top:14px;width:100%;flex-wrap:wrap">
         ${p.phone?`<button class="wa" onclick="window.open(waLink(currentPatient),'_blank')">💬 WhatsApp</button>`:''}
-        <button class="btn" style="flex:1;min-width:130px" onclick="startQuoteFor('${p.id}')">+ ${L('Cotización','Cotização')}</button>
+        <button class="btn" style="flex:1;min-width:150px" onclick="walkIn('${p.id}')">${L('Comenzar atención','Começar atendimento')}</button>
+        <button class="btn ghost" onclick="startQuoteFor('${p.id}')">+ ${L('Cotización','Cotização')}</button>
         <button class="btn ghost" onclick="openProcModal()">+ ${L('Procedimiento','Procedimento')}</button>
         <button class="btn ghost" onclick="openEditPatientModal()">✏️ ${L('Editar','Editar')}</button></div>
    </div>
@@ -1588,7 +1601,7 @@ function renderPTab(){
          <div class="fact"><small>${L('Nacimiento','Nascimento')}</small><b>${fmtDate(p.birth_date)}</b></div>
          <div class="fact"><small>${L('Teléfono','Telefone')}</small><b>${p.phone||'—'}</b></div></div></div>
      <div class="card" style="margin-top:12px"><div class="section-t" style="margin:0 0 6px"><span>${tr('quotes_t')}</span><button class="btn sm ghost" onclick="startQuoteFor('${p.id}')">+ ${tr('quote')}</button></div>
-       ${pQuotes.map(qq=>`<div class="quote-row"><span class="stag ${qq.status==='cerrada'?'won':''}">${qq.status==='cerrada'?L('cerrada','fechada'):(qq.status||'propuesta')}</span><span class="qd">${fmtDate(qq.created_at)}</span><span>${(qq.items||[]).length} items</span><span class="qt">${money((qq.total_cents||0)/100)}</span>${qq.status!=='cerrada'?`<button class="btn sm" style="margin-left:8px;padding:4px 10px" onclick="openCloseQuote('${qq.id}')">${L('Fechar ✓','Fechar ✓')}</button>`:''}</div>`).join('')||`<div class="empty">${tr('no_quotes')}</div>`}</div>`;
+       ${pQuotes.map(qq=>`<div class="quote-row"><span class="stag ${qq.status==='cerrada'?'won':''}">${qq.status==='cerrada'?L('cerrada','fechada'):(qq.status||'propuesta')}</span><span class="qd">${fmtDate(qq.created_at)}</span><span>${(qq.items||[]).length} items</span><span class="qt">${money((qq.total_cents||0)/100)}</span>${qq.status!=='cerrada'?`<button class="btn sm" style="margin-left:8px;padding:4px 10px" onclick="flowClose('${qq.id}')">${L('Aceptó','Aceitou')}</button>`:''}</div>`).join('')||`<div class="empty">${tr('no_quotes')}</div>`}</div>`;
   }
 }
 
@@ -1950,7 +1963,7 @@ function openApptAct(id){
   document.getElementById('apActBody').innerHTML=`
     <h3>${p?p.full_name:L('Cita','Consulta')} · ${timeOf(curAppt.starts_at)}</h3>
     <div class="muted" style="font-size:12.5px;margin:-6px 0 14px">${fmtDate(curAppt.starts_at)} · ${curAppt.treatment||''} · ${curAppt.duration_min}min</div>
-    ${p&&p.phone?`<button class="wa" style="width:100%;justify-content:center;margin-bottom:8px" onclick="waConfirm()">💬 ${L('Confirmar por WhatsApp','Confirmar por WhatsApp')}</button>`:''}
+    ${apptFlowBtn(curAppt)}${p&&p.phone?`<button class="wa" style="width:100%;justify-content:center;margin-bottom:8px" onclick="waConfirm()">💬 ${L('Confirmar por WhatsApp','Confirmar por WhatsApp')}</button>`:''}
     ${p&&p.email?`<button class="btn ghost full" style="margin-bottom:8px" onclick="sendApptEmail('${curAppt.id}')">✉️ ${L('Reenviar confirmación por e-mail','Reenviar confirmação por e-mail')}</button>`:''}
     <button class="btn ghost full" style="margin-bottom:8px" onclick="icsDownload()">📅 ${L('Agregar a mi calendario (.ics)','Adicionar ao meu calendário (.ics)')}</button>
     ${p?`<button class="btn ghost full" style="margin-bottom:8px" onclick="closeModal('ovApptAct');openDetail('${p.id}')">☺ ${L('Ver paciente','Ver paciente')}</button>`:''}
