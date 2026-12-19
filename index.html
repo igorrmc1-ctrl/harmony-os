@@ -233,6 +233,7 @@
   }
 </style>
 <script src="atencion.js"></script>
+<script src="ventas.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -837,6 +838,7 @@ function renderCloseQuoteModal(){
   const el=document.getElementById('closeQuoteBody');if(!el||!cqQuote)return;
   el.innerHTML=`<h3>${L('Registrar tratamiento','Registrar tratamento')}</h3>
     <div class="wz-sub" style="margin-bottom:10px">${L('Confirma lo realmente aplicado en cada tratamiento — puedes escribir o escanear la caja del producto.','Confirme o que foi realmente aplicado em cada tratamento — você pode digitar ou escanear a caixa do produto.')}</div>
+    ${saleSafety()}
     ${cqRows.map((r,i)=>`<div class="field" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)">
       <div style="display:flex;align-items:center;gap:6px"><label style="flex:1;margin:0">${r.name}</label><span class="rm" style="cursor:pointer;font-size:12px" onclick="cqRemoveRow(${i})">✕ ${L('quitar','remover')}</span></div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
@@ -856,7 +858,7 @@ function renderCloseQuoteModal(){
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <small style="color:var(--muted)">${L('Valor cobrado','Valor cobrado')}</small>
-        <input id="cqPrice_${i}" type="number" value="${r.finalPrice}" style="width:100px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:3px 6px" onchange="cqSync()"> MXN
+        <input id="cqPrice_${i}" type="number" value="${r.finalPrice}" style="width:100px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:3px 6px" onchange="cqSync();saleDue()"> MXN
         <small style="color:var(--muted);margin-left:10px">${L('Costo del producto','Custo do produto')}</small>
         <input id="cqCost_${i}" type="number" value="${r.cost||''}" placeholder="${L('opcional','opcional')}" style="width:100px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:3px 6px" onchange="cqSync()"> MXN
       </div></div>`).join('')||`<div class="empty">${L('Sin tratamientos — agrega al menos uno abajo.','Sem tratamentos — adicione ao menos um abaixo.')}</div>`}
@@ -865,8 +867,9 @@ function renderCloseQuoteModal(){
       <button class="btn sm ghost" onclick="cqAddItem()">+ ${L('Agregar tratamiento','Adicionar tratamento')}</button>
     </div>
     <div class="wz-sub" style="margin-bottom:4px">${L('¿La paciente decidió hacer algo más hoy (otra zona, otro producto)? Agrégalo aquí — no hace falta crear una cotización nueva.','A paciente decidiu fazer mais alguma coisa hoje (outra zona, outro produto)? Adicione aqui — não precisa criar uma cotização nova.')}</div>
-    <div class="tot-row grand"><span>${L('Total a cobrar','Total a cobrar')}</span><span class="v">${money(cqRows.reduce((a,r)=>a+(r.finalPrice||0),0))}</span></div>
+    <div class="tot-row grand"><span>${L('Total','Total')}</span><span class="v" id="cqTot">${money(cqRows.reduce((a,r)=>a+(r.finalPrice||0),0))}</span></div><div id="cqDue"></div>
     <div class="modal-actions"><button class="btn ghost" onclick="closeCqModal()">${L('Cancelar','Cancelar')}</button><button class="btn" id="cqConfirmBtn" onclick="confirmCloseQuote()">${L('Cerrar y registrar','Fechar e registrar')}</button></div>`;
+  saleDue();
   cqRows.forEach((r,i)=>{const sel=document.getElementById('cqInsumo_'+i);if(sel&&r.insumoId)sel.value=r.insumoId;if(r.insumoId&&r.insumoQty)cqCalcCost(i);});
 }
 function cqRemoveRow(i){cqSync();cqRows.splice(i,1);renderCloseQuoteModal();}
@@ -905,6 +908,7 @@ async function confirmCloseQuote(){
   if(!cqQuote)return;
   cqSync();
   if(!cqRows.length){toast(L('Agrega al menos un tratamiento.','Adicione ao menos um tratamento.'));return;}
+  if(!saleOk())return;const end=saleEnd(),sq=cqQuote,sn=cqRows.map(r=>r.name);
   const today=localISO(new Date());
   const recs=cqRows.map(r=>({patient_id:cqQuote.patient_id,name:r.name,
     product:[r.product,r.lot?('Lote '+r.lot):''].filter(Boolean).join(' · ')||null,
@@ -914,17 +918,17 @@ async function confirmCloseQuote(){
   if(DEMO){
     const pat=patients.find(p=>p.id===cqQuote.patient_id);
     if(pat){if(!pat.procedures)pat.procedures=[];recs.forEach(r=>pat.procedures.unshift({id:'pr'+Date.now()+Math.random(),...r}));}
-    cqQuote.status='cerrada';
+    Object.assign(cqQuote,end);
   }else{
     const {error:e1}=await db.from('procedures').insert(recs);
     if(e1){if(btn)btn.disabled=false;alert(e1.message);return;}
-    const {error:e2}=await db.from('quotes').update({status:'cerrada'}).eq('id',cqQuote.id);
+    const {error:e2}=await db.from('quotes').update(end).eq('id',cqQuote.id);
     if(e2){if(btn)btn.disabled=false;alert(e2.message);return;}
     await loadAll();
     currentPatient=patients.find(p=>p.id===currentPatient.id)||currentPatient;
   }
-  await attDone(cqQuote.patient_id);
-  closeCqModal();renderDetail();renderDash();renderFinance();renderFlow();renderAgenda();toast(L('¡Cotización cerrada y procedimientos registrados! ✅','Cotização fechada e procedimentos registrados! ✅'));
+  await attDone(sq.patient_id);await saleDone(sq);
+  closeCqModal();renderDetail();renderDash();renderFinance();renderFlow();renderAgenda();toast(L('¡Cotización cerrada y procedimientos registrados! ✅','Cotização fechada e procedimentos registrados! ✅'));saleReturn(sq.patient_id,sn);
 }
 
 /* ============ ANAMNESE (Prontuário) ============ */
@@ -1389,8 +1393,8 @@ function renderPatients(){
   document.getElementById('plistEmpty').style.display=patients.length?'none':'block';
   el.innerHTML=list.map(p=>{const spent=(p.procedures||[]).reduce((a,b)=>a+(b.value_cents||0)/100,0);
     return `<div class="card pcard" onclick="openDetail('${p.id}')"><div class="avatar">${avatarHTML(p)}</div>
-      <div><div class="nm">${p.full_name}${p.vip?'<span class="vip">VIP</span>':''}</div><div class="mt">${(p.procedures||[]).length} ${tr('procs_n')}${p.skin_type?' · '+p.skin_type:''}</div></div>
-      <div class="chip"><b>${money(spent)}</b><small>LTV</small></div></div>`;}).join('');
+      <div><div class="nm">${esc(p.full_name)}${flagOf(p)}${p.vip?'<span class="vip">VIP</span>':''}</div><div class="mt">${(p.procedures||[]).length} ${tr('procs_n')}${p.skin_type?' · '+p.skin_type:''}</div></div>
+      <div class="chip"><b>${money(spent)}</b><small>LTV</small></div>${baBtn(p)}</div>`;}).join('');
 }
 function openDetail(id){currentPatient=patients.find(p=>p.id===id);renderDetail();show('detail');}
 function renderDetail_legacy(){
@@ -1601,7 +1605,7 @@ function renderPTab(){
          <div class="fact"><small>${L('Nacimiento','Nascimento')}</small><b>${fmtDate(p.birth_date)}</b></div>
          <div class="fact"><small>${L('Teléfono','Telefone')}</small><b>${p.phone||'—'}</b></div></div></div>
      <div class="card" style="margin-top:12px"><div class="section-t" style="margin:0 0 6px"><span>${tr('quotes_t')}</span><button class="btn sm ghost" onclick="startQuoteFor('${p.id}')">+ ${tr('quote')}</button></div>
-       ${pQuotes.map(qq=>`<div class="quote-row"><span class="stag ${qq.status==='cerrada'?'won':''}">${qq.status==='cerrada'?L('cerrada','fechada'):(qq.status||'propuesta')}</span><span class="qd">${fmtDate(qq.created_at)}</span><span>${(qq.items||[]).length} items</span><span class="qt">${money((qq.total_cents||0)/100)}</span>${qq.status!=='cerrada'?`<button class="btn sm" style="margin-left:8px;padding:4px 10px" onclick="flowClose('${qq.id}')">${L('Aceptó','Aceitou')}</button>`:''}</div>`).join('')||`<div class="empty">${tr('no_quotes')}</div>`}</div>`;
+       ${pQuotes.map(qq=>`<div class="quote-row"><span class="stag ${qq.status==='cerrada'?'won':''}">${qq.status==='cerrada'?L('realizada','realizada'):qq.status==='aceptada'?L('vendida','vendida'):L('propuesta','proposta')}</span><span class="qd">${fmtDate(qq.created_at)}</span><span>${(qq.items||[]).length} items</span><span class="qt">${money((qq.total_cents||0)/100)}</span>${qq.status!=='cerrada'?`<button class="btn sm" style="margin-left:8px;padding:4px 10px" onclick="flowClose('${qq.id}')">${qq.status==='aceptada'?L('Realizar','Realizar'):L('Aceptó','Aceitou')}</button>`:''}</div>`).join('')||`<div class="empty">${tr('no_quotes')}</div>`}</div>`;
   }
 }
 
