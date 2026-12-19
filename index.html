@@ -32,6 +32,7 @@
   .btn:disabled{opacity:.5;cursor:default;}
   .toggle-auth{margin-top:16px;font-size:13px;color:var(--muted);} .toggle-auth a{color:var(--rose2);cursor:pointer;}
   .msg{font-size:13px;margin-top:14px;min-height:18px;} .msg.err{color:#E88;} .msg.ok{color:var(--green);}
+  .passkey{display:none;}
   /* ---------- APP ---------- */
   #app{display:none;}
   .layout{display:flex;min-height:100vh;min-height:100dvh;}
@@ -226,7 +227,7 @@
     .cot-wrap{grid-template-columns:1fr;} .cart{position:static;}
   }
   @media(max-width:820px){
-    .sidebar{display:none;} .facts{margin-left:0;} .content{padding:16px;padding-bottom:86px;} .topbar{padding:12px 14px;} .page-head h1{font-size:21px;} .plist{grid-template-columns:1fr;}
+    .sidebar{display:none;} .passkey{display:block;} .facts{margin-left:0;} .content{padding:16px;padding-bottom:86px;} .topbar{padding:12px 14px;} .page-head h1{font-size:21px;} .plist{grid-template-columns:1fr;}
     .mobilenav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#101015;border-top:1px solid var(--border);padding:9px 0 calc(9px + env(safe-area-inset-bottom));z-index:40;}
     .mobilenav a{flex:1;text-align:center;color:var(--muted);font-size:10.5px;cursor:pointer;} .mobilenav a .ic{display:block;font-size:19px;margin-bottom:3px;} .mobilenav a.active{color:var(--rose2);}
   }
@@ -239,10 +240,11 @@
       <div class="logo-big">H</div>
       <h1>HARMONY <span>OS</span></h1>
       <p id="loginSub">Entre para acessar a sua clínica</p>
-      <div class="lfield"><label id="lblEmail">E-mail</label><input id="email" type="email" autocomplete="email"></div>
-      <div class="lfield"><label id="lblPass">Senha</label><input id="password" type="password" autocomplete="current-password"></div>
+      <div class="lfield" id="fEmail"><label id="lblEmail">E-mail</label><input id="email" type="email" autocomplete="email"></div>
+      <div class="lfield" id="fPass"><label id="lblPass">Senha</label><input id="password" type="password" autocomplete="current-password"></div>
+      <div class="lfield" id="fPass2" style="display:none"><label id="lblPass2">Confirme a senha</label><input id="password2" type="password" autocomplete="new-password"></div>
       <button class="btn full" id="authBtn" onclick="doAuth()">Entrar</button>
-      <div class="toggle-auth" id="toggleAuth">Primeira vez? <a onclick="toggleMode()">Criar conta</a></div>
+      <div class="toggle-auth" id="toggleAuth"><a onclick="setAuthMode('forgot')">Esqueci minha senha</a></div>
       <div class="msg" id="loginMsg"></div>
     </div>
   </div>
@@ -259,12 +261,12 @@
         <a data-view="age"><span class="ic">▦</span><span data-i18n="nav_age">Agenda</span></a>
         <a data-view="fin"><span class="ic">💹</span><span data-i18n="nav_fin">Financeiro</span></a>
       </nav>
-      <div class="side-foot"><div class="who"><div class="avatar" id="userAv">·</div><div><div id="userName" style="font-size:13px;font-weight:600">—</div><div class="muted" style="font-size:11px" data-i18n="role">Administradora</div></div></div><div class="logout" onclick="doLogout()" data-i18n="logout">Sair</div></div>
+      <div class="side-foot"><div class="who"><div class="avatar" id="userAv">·</div><div><div id="userName" style="font-size:13px;font-weight:600">—</div><div class="muted" style="font-size:11px" data-i18n="role">Administradora</div></div></div><div class="logout" style="margin-bottom:10px" onclick="openChangePass()" data-i18n="chg_pass">Alterar senha</div><div class="logout" onclick="doLogout()" data-i18n="logout">Sair</div></div>
     </aside>
     <div class="main">
       <div class="topbar">
         <div class="search">🔍<input id="q" placeholder="Buscar paciente..." data-i18n-ph="search" oninput="renderPatients()"></div>
-        <div class="lang"><button id="pt" class="on" onclick="setLang('pt')">PT</button><button id="es" onclick="setLang('es')">ES</button></div>
+        <button class="btn ghost sm passkey" onclick="openChangePass()" title="Alterar senha" aria-label="Alterar senha">🔑</button><div class="lang"><button id="pt" class="on" onclick="setLang('pt')">PT</button><button id="es" onclick="setLang('es')">ES</button></div>
       </div>
       <div class="content">
         <!-- DASH -->
@@ -489,6 +491,9 @@ const EMAIL_URL=SUPABASE_URL+'/functions/v1/send-appointment-email';
 const CLINIC_ADDR='Edificio Lumek Clinic, Calle Querétaro 27, Consultorio 102, Roma Nte., Cuauhtémoc, 06700 Ciudad de México';
 const CLINIC_MAPS='https://maps.app.goo.gl/s1XJXnHvTckm7aLo6?g_st=ic';
 const DEMO=new URLSearchParams(location.search).has('demo');
+/* Link de recuperação: ler o hash ANTES de criar o client, que o apaga da URL */
+const AUTH_HASH=new URLSearchParams(location.hash.slice(1));
+const RECOVERY=AUTH_HASH.get('type')==='recovery',AUTH_LINK_ERR=AUTH_HASH.get('error_code')||AUTH_HASH.get('error');
 let db=null; if(!DEMO){ try{ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);}catch(e){console.error(e);} }
 
 /* Países / DDI — pacientes internacionales (MX, US, BR y más) */
@@ -583,7 +588,7 @@ const CATALOG=[
 ];
 const ALL_ITEMS={}; CATALOG.forEach(c=>c.items.forEach(i=>{ALL_ITEMS[i.id]={...i,cat:c.cat,prod:c.prod};if(i.extra)ALL_ITEMS[i.extra.id]={...i.extra,cat:c.cat,prod:c.prod,unit:''};}));
 
-let patients=[],quotes=[],anamneses=[],photos=[],expenses=[],productCosts=[],CLINIC_ID=null,currentPatient=null,lang='es',signupMode=false,cart=[],discPct=null;
+let patients=[],quotes=[],anamneses=[],photos=[],expenses=[],productCosts=[],CLINIC_ID=null,currentPatient=null,lang='es',authMode='login',cart=[],discPct=null;
 /* Defaults calculados a partir de Getnet Visa/Master (contado 0.70%+16%IVA, 3msi 0.70+3.50+16%, 6msi 0.70+5.50+16%) */
 let finSettings={hourly_cost_cents:0,avg_duration_min:45,supplies_cost_cents:0,fee_efectivo:0,fee_transferencia:0,fee_debito:0.81,fee_credito:0.81,fee_credito_3msi:4.87,fee_credito_6msi:7.19};
 const money=v=>'$'+(Math.round(v)||0).toLocaleString('es-MX');
@@ -591,34 +596,61 @@ const initials=n=>(n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCa
 const fmtDate=d=>{if(!d)return '—';const p=String(d).slice(0,10).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0].slice(2)}`:d;};
 
 /* ============ i18n ============ */
-const T={pt:{nav_dash:'Dashboard',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Financeiro',role:'Administradora',logout:'Sair',search:'Buscar paciente...',hi:'Bem-vinda',k_act:'Pacientes',k_proc:'Procedimentos',k_rev:'Receita',k_quotes:'Cotizações',patients:'Pacientes',new_pat:'Novo paciente',no_pat:'Nenhum paciente ainda. Clique em "Novo paciente" para começar.',back:'Voltar',new_proc:'Registrar procedimento',f_name:'Nome',f_birth:'Nascimento',f_phone:'Telefone',f_email:'Email',f_instagram:'Instagram',need_pat_min:'Adicione nome, telefone e ao menos e-mail ou Instagram.',f_skin:'Tipo de pele',f_proc:'Procedimento',f_product:'Produto / marca',f_lot:'Lote',f_qty:'Quantidade aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Custo do produto (MXN)',new_expense:'Nova despesa',cancel:'Cancelar',save:'Salvar',soon_t:'Em construção',soon_d:'A Agenda entra na próxima fatia.',skin:'Tipo de pele',allergy:'Alergias',tl:'Histórico de tratamentos',add_proc:'+ Procedimento',procs_n:'procedimentos',quoter:'Cotizador',quote:'Cotização',clear:'Limpar',f_patient:'Paciente',cart_empty:'Toque em + nos tratamentos para montar a proposta.',f_disc:'Desconto (MXN)',f_reason:'Motivo do desconto',f_pay:'Forma de pagamento',subtotal:'Subtotal',discount:'Desconto',save_quote:'Guardar cotização',quotes_t:'Cotizações',no_quotes:'Nenhuma cotização ainda.',saved:'Cotização salva! ✅',pat_saved:'Paciente salvo ✅',proc_saved:'Procedimento registrado ✅',no_patient:'Sem paciente',login_sub:'Entre para acessar a sua clínica',lbl_email:'E-mail',lbl_pass:'Senha',enter:'Entrar',create:'Criar conta',first:'Primeira vez?',have:'Já tem conta?',need_items:'Adicione ao menos um tratamento.',need_reason:'Descreva o motivo do desconto.',anam_do:'Realizar anamnese',anam_view:'Ver / editar',anam_done:'Assinada em',anam_img:'Uso de imagem autorizado',anam_none:'Anamnese pendente — realize na primeira consulta.',new_appt:'Nova consulta',f_date:'Data',f_time:'Hora',f_dur:'Duração (min)',f_treat:'Tratamento',f_notes:'Notas',k_today:'Consultas hoje',v_day:'Dia',v_week:'Semana'},
-       es:{nav_dash:'Panel',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Finanzas',role:'Administradora',logout:'Salir',search:'Buscar paciente...',hi:'Bienvenida',k_act:'Pacientes',k_proc:'Procedimientos',k_rev:'Ingresos',k_quotes:'Cotizaciones',patients:'Pacientes',new_pat:'Nuevo paciente',no_pat:'Aún no hay pacientes. Haz clic en "Nuevo paciente" para empezar.',back:'Volver',new_proc:'Registrar procedimiento',f_name:'Nombre',f_birth:'Nacimiento',f_phone:'Teléfono',f_email:'Correo',f_instagram:'Instagram',need_pat_min:'Agrega nombre, teléfono y al menos correo o Instagram.',f_skin:'Tipo de piel',f_proc:'Procedimiento',f_product:'Producto / marca',f_lot:'Lote',f_qty:'Cantidad aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Costo del producto (MXN)',new_expense:'Nuevo gasto',cancel:'Cancelar',save:'Guardar',soon_t:'En construcción',soon_d:'La Agenda llega en la próxima fase.',skin:'Tipo de piel',allergy:'Alergias',tl:'Historial de tratamientos',add_proc:'+ Procedimiento',procs_n:'procedimientos',quoter:'Cotizador',quote:'Cotización',clear:'Limpiar',f_patient:'Paciente',cart_empty:'Toca + en los tratamientos para armar la propuesta.',f_disc:'Descuento (MXN)',f_reason:'Motivo del descuento',f_pay:'Forma de pago',subtotal:'Subtotal',discount:'Descuento',save_quote:'Guardar cotización',quotes_t:'Cotizaciones',no_quotes:'Aún no hay cotizaciones.',saved:'¡Cotización guardada! ✅',pat_saved:'Paciente guardado ✅',proc_saved:'Procedimiento registrado ✅',no_patient:'Sin paciente',login_sub:'Entra para acceder a tu clínica',lbl_email:'Correo',lbl_pass:'Contraseña',enter:'Entrar',create:'Crear cuenta',first:'¿Primera vez?',have:'¿Ya tienes cuenta?',need_items:'Agrega al menos un tratamiento.',need_reason:'Describe el motivo del descuento.',anam_do:'Realizar anamnesis',anam_view:'Ver / editar',anam_done:'Firmada el',anam_img:'Uso de imagen autorizado',anam_none:'Anamnesis pendiente — realízala en la primera consulta.',new_appt:'Nueva cita',f_date:'Fecha',f_time:'Hora',f_dur:'Duración (min)',f_treat:'Tratamiento',f_notes:'Notas',k_today:'Citas hoy',v_day:'Día',v_week:'Semana'}};
+const T={pt:{chg_pass:'Alterar senha',nav_dash:'Dashboard',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Financeiro',role:'Administradora',logout:'Sair',search:'Buscar paciente...',hi:'Bem-vinda',k_act:'Pacientes',k_proc:'Procedimentos',k_rev:'Receita',k_quotes:'Cotizações',patients:'Pacientes',new_pat:'Novo paciente',no_pat:'Nenhum paciente ainda. Clique em "Novo paciente" para começar.',back:'Voltar',new_proc:'Registrar procedimento',f_name:'Nome',f_birth:'Nascimento',f_phone:'Telefone',f_email:'Email',f_instagram:'Instagram',need_pat_min:'Adicione nome, telefone e ao menos e-mail ou Instagram.',f_skin:'Tipo de pele',f_proc:'Procedimento',f_product:'Produto / marca',f_lot:'Lote',f_qty:'Quantidade aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Custo do produto (MXN)',new_expense:'Nova despesa',cancel:'Cancelar',save:'Salvar',soon_t:'Em construção',soon_d:'A Agenda entra na próxima fatia.',skin:'Tipo de pele',allergy:'Alergias',tl:'Histórico de tratamentos',add_proc:'+ Procedimento',procs_n:'procedimentos',quoter:'Cotizador',quote:'Cotização',clear:'Limpar',f_patient:'Paciente',cart_empty:'Toque em + nos tratamentos para montar a proposta.',f_disc:'Desconto (MXN)',f_reason:'Motivo do desconto',f_pay:'Forma de pagamento',subtotal:'Subtotal',discount:'Desconto',save_quote:'Guardar cotização',quotes_t:'Cotizações',no_quotes:'Nenhuma cotização ainda.',saved:'Cotização salva! ✅',pat_saved:'Paciente salvo ✅',proc_saved:'Procedimento registrado ✅',no_patient:'Sem paciente',login_sub:'Entre para acessar a sua clínica',lbl_email:'E-mail',lbl_pass:'Senha',enter:'Entrar',create:'Criar conta',first:'Primeira vez?',have:'Já tem conta?',need_items:'Adicione ao menos um tratamento.',need_reason:'Descreva o motivo do desconto.',anam_do:'Realizar anamnese',anam_view:'Ver / editar',anam_done:'Assinada em',anam_img:'Uso de imagem autorizado',anam_none:'Anamnese pendente — realize na primeira consulta.',new_appt:'Nova consulta',f_date:'Data',f_time:'Hora',f_dur:'Duração (min)',f_treat:'Tratamento',f_notes:'Notas',k_today:'Consultas hoje',v_day:'Dia',v_week:'Semana'},
+       es:{chg_pass:'Cambiar contraseña',nav_dash:'Panel',nav_pac:'Pacientes',nav_cot:'Cotizador',nav_age:'Agenda',nav_fin:'Finanzas',role:'Administradora',logout:'Salir',search:'Buscar paciente...',hi:'Bienvenida',k_act:'Pacientes',k_proc:'Procedimientos',k_rev:'Ingresos',k_quotes:'Cotizaciones',patients:'Pacientes',new_pat:'Nuevo paciente',no_pat:'Aún no hay pacientes. Haz clic en "Nuevo paciente" para empezar.',back:'Volver',new_proc:'Registrar procedimiento',f_name:'Nombre',f_birth:'Nacimiento',f_phone:'Teléfono',f_email:'Correo',f_instagram:'Instagram',need_pat_min:'Agrega nombre, teléfono y al menos correo o Instagram.',f_skin:'Tipo de piel',f_proc:'Procedimiento',f_product:'Producto / marca',f_lot:'Lote',f_qty:'Cantidad aplicada',f_area:'Zona aplicada',f_value:'Valor (MXN)',f_cost:'Costo del producto (MXN)',new_expense:'Nuevo gasto',cancel:'Cancelar',save:'Guardar',soon_t:'En construcción',soon_d:'La Agenda llega en la próxima fase.',skin:'Tipo de piel',allergy:'Alergias',tl:'Historial de tratamientos',add_proc:'+ Procedimiento',procs_n:'procedimientos',quoter:'Cotizador',quote:'Cotización',clear:'Limpiar',f_patient:'Paciente',cart_empty:'Toca + en los tratamientos para armar la propuesta.',f_disc:'Descuento (MXN)',f_reason:'Motivo del descuento',f_pay:'Forma de pago',subtotal:'Subtotal',discount:'Descuento',save_quote:'Guardar cotización',quotes_t:'Cotizaciones',no_quotes:'Aún no hay cotizaciones.',saved:'¡Cotización guardada! ✅',pat_saved:'Paciente guardado ✅',proc_saved:'Procedimiento registrado ✅',no_patient:'Sin paciente',login_sub:'Entra para acceder a tu clínica',lbl_email:'Correo',lbl_pass:'Contraseña',enter:'Entrar',create:'Crear cuenta',first:'¿Primera vez?',have:'¿Ya tienes cuenta?',need_items:'Agrega al menos un tratamiento.',need_reason:'Describe el motivo del descuento.',anam_do:'Realizar anamnesis',anam_view:'Ver / editar',anam_done:'Firmada el',anam_img:'Uso de imagen autorizado',anam_none:'Anamnesis pendiente — realízala en la primera consulta.',new_appt:'Nueva cita',f_date:'Fecha',f_time:'Hora',f_dur:'Duración (min)',f_treat:'Tratamiento',f_notes:'Notas',k_today:'Citas hoy',v_day:'Día',v_week:'Semana'}};
 const tr=k=>T[lang][k]||k;
 function setLang(l){lang=l;document.getElementById('pt').classList.toggle('on',l==='pt');document.getElementById('es').classList.toggle('on',l==='es');
   document.querySelectorAll('[data-i18n]').forEach(e=>{const k=e.getAttribute('data-i18n');if(T[l][k])e.textContent=T[l][k];});
   document.querySelectorAll('[data-i18n-ph]').forEach(e=>{const k=e.getAttribute('data-i18n-ph');if(T[l][k])e.placeholder=T[l][k];});
   refreshLoginTexts();renderPatients();renderCatalog();renderCart();renderPatientSelect();renderAgenda();renderFinance();if(currentPatient)renderDetail();document.documentElement.lang=l;}
-function refreshLoginTexts(){const s=document.getElementById('loginSub');if(!s)return;s.textContent=tr('login_sub');document.getElementById('lblEmail').textContent=tr('lbl_email');document.getElementById('lblPass').textContent=tr('lbl_pass');
-  document.getElementById('authBtn').textContent=signupMode?tr('create'):tr('enter');
-  document.getElementById('toggleAuth').innerHTML=(signupMode?tr('have'):tr('first'))+' <a onclick="toggleMode()">'+(signupMode?tr('enter'):tr('create'))+'</a>';}
+/* authMode: login | forgot (pedir link) | newpass (definir senha nova) */
+function refreshLoginTexts(){const $=i=>document.getElementById(i);if(!$('loginSub'))return;const m=authMode;
+  $('loginSub').textContent=m==='login'?tr('login_sub'):m==='forgot'?L('Te enviaremos un enlace para crear una nueva contraseña','Vamos enviar um link para você criar uma nova senha'):L('Crea tu nueva contraseña','Crie a sua nova senha');
+  $('fEmail').style.display=m==='newpass'?'none':'';$('fPass').style.display=m==='forgot'?'none':'';$('fPass2').style.display=m==='newpass'?'':'none';
+  $('lblEmail').textContent=tr('lbl_email');$('lblPass').textContent=m==='newpass'?L('Nueva contraseña (mínimo 8 caracteres)','Nova senha (mínimo 8 caracteres)'):tr('lbl_pass');
+  $('lblPass2').textContent=L('Confirma la contraseña','Confirme a senha');$('password').autocomplete=m==='newpass'?'new-password':'current-password';
+  $('authBtn').textContent=m==='login'?tr('enter'):m==='forgot'?L('Enviar enlace','Enviar link'):L('Guardar contraseña','Salvar senha');
+  $('toggleAuth').innerHTML=m==='login'?`<a onclick="setAuthMode('forgot')">${L('¿Olvidaste tu contraseña?','Esqueci minha senha')}</a>`:m==='forgot'?`<a onclick="setAuthMode('login')">${L('Volver a entrar','Voltar para o login')}</a>`:`<a onclick="cancelNewPass()">${L('Ahora no','Agora não')}</a>`;}
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2600);}
 
 /* ============ AUTH ============ */
-function toggleMode(){signupMode=!signupMode;document.getElementById('loginMsg').textContent='';refreshLoginTexts();}
+function authMsg(t,kind){const m=document.getElementById('loginMsg');m.className='msg'+(kind?' '+kind:'');m.textContent=t||'';}
+function setAuthMode(m){authMode=m;document.getElementById('password').value='';document.getElementById('password2').value='';authMsg('');refreshLoginTexts();}
+function authErr(e){const c=(e&&e.code)||'';
+  if(c==='invalid_credentials')return L('Correo o contraseña incorrectos.','E-mail ou senha incorretos.');
+  if(c==='same_password')return L('La nueva contraseña debe ser diferente a la anterior.','A nova senha precisa ser diferente da anterior.');
+  if(c==='weak_password')return L('Contraseña muy débil. Usa una más larga, con letras y números.','Senha muito fraca. Use uma mais longa, com letras e números.');
+  if(/rate_limit/.test(c)||(e&&e.status===429))return L('Demasiados intentos. Espera unos minutos y vuelve a intentar.','Muitas tentativas. Espere alguns minutos e tente de novo.');
+  if(/reauthentication|current_password/.test(c)||/session/i.test(c))return L('Por seguridad, pide un enlace nuevo en "¿Olvidaste tu contraseña?".','Por segurança, peça um novo link em "Esqueci minha senha".');
+  if(c==='user_banned')return L('Esta cuenta está bloqueada.','Esta conta está bloqueada.');
+  return (e&&e.message)||L('Error de conexión.','Erro de conexão.');}
 async function doAuth(){
-  const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;
-  const msg=document.getElementById('loginMsg'),btn=document.getElementById('authBtn');
-  if(!email||!password){msg.className='msg err';msg.textContent='Preencha e-mail e senha.';return;}
-  btn.disabled=true;msg.className='msg';msg.textContent='...';
+  const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value,btn=document.getElementById('authBtn');
+  if(!db){authMsg(L('No se pudo cargar. Revisa tu internet.','Falha ao carregar. Verifique a internet.'),'err');return;}
+  if(authMode!=='newpass'&&!email){authMsg(L('Escribe tu correo.','Preencha o e-mail.'),'err');return;}
+  if(authMode!=='forgot'&&!password){authMsg(L('Escribe tu contraseña.','Preencha a senha.'),'err');return;}
+  if(authMode==='newpass'){
+    if(password.length<8){authMsg(L('Usa al menos 8 caracteres.','Use pelo menos 8 caracteres.'),'err');return;}
+    if(password!==document.getElementById('password2').value){authMsg(L('Las contraseñas no coinciden.','As senhas não coincidem.'),'err');return;}
+  }
+  btn.disabled=true;authMsg('...');
   try{
-    let res;
-    if(signupMode)res=await db.auth.signUp({email,password});
-    else res=await db.auth.signInWithPassword({email,password});
-    if(res.error){msg.className='msg err';msg.textContent=res.error.message;btn.disabled=false;return;}
-    if(signupMode&&!res.data.session){msg.className='msg ok';msg.textContent='Conta criada! Agora clique em Entrar.';signupMode=false;refreshLoginTexts();btn.disabled=false;return;}
+    if(authMode==='forgot'){
+      const{error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+      if(error)authMsg(authErr(error),'err');
+      else authMsg(L('Si ese correo tiene una cuenta, recibirás un enlace. Revisa también el spam.','Se esse e-mail tiver uma conta, você receberá um link. Veja também o spam.'),'ok');
+      return;
+    }
+    const{error}=authMode==='newpass'?await db.auth.updateUser({password}):await db.auth.signInWithPassword({email,password});
+    if(error){authMsg(authErr(error),'err');return;}
+    const changed=authMode==='newpass';setAuthMode('login');
     await onLogin();
-  }catch(e){msg.className='msg err';msg.textContent='Erro de conexão.';btn.disabled=false;}
+    if(changed)toast(L('Contraseña guardada ✅','Senha salva ✅'));
+  }catch(e){console.error(e);authMsg(L('Error de conexión.','Erro de conexão.'),'err');}
+  finally{btn.disabled=false;}
 }
+function openChangePass(){if(DEMO){toast('Demo');return;}setAuthMode('newpass');document.getElementById('app').style.display='none';document.getElementById('login').style.display='';window.scrollTo(0,0);}
+async function cancelNewPass(){setAuthMode('login');try{await onLogin();}catch(e){console.error(e);authMsg(L('Error de conexión.','Erro de conexão.'),'err');}}
 async function doLogout(){if(db)await db.auth.signOut();location.reload();}
 async function onLogin(name){
   document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';
@@ -1982,8 +2014,11 @@ async function sendApptEmail(apptId,opts={}){
            {id:'ap2',patient_id:'d1',starts_at:_t2.toISOString(),duration_min:45,treatment:'Valoración',status:'confirmada'}];
     await onLogin('Demo');return;
   }
-  if(!db){document.getElementById('loginMsg').className='msg err';document.getElementById('loginMsg').textContent='Falha ao carregar. Verifique a internet.';return;}
-  const{data:{session}}=await db.auth.getSession();if(session)await onLogin();
+  if(!db){authMsg(L('No se pudo cargar. Revisa tu internet.','Falha ao carregar. Verifique a internet.'),'err');return;}
+  const{data:{session}}=await db.auth.getSession();
+  if(RECOVERY&&session){setAuthMode('newpass');return;}
+  if(RECOVERY||AUTH_LINK_ERR){setAuthMode('forgot');authMsg(L('El enlace expiró o ya fue usado. Pide uno nuevo.','O link expirou ou já foi usado. Peça um novo.'),'err');return;}
+  if(session)await onLogin();
 })();
 </script>
 </body>
