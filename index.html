@@ -1121,6 +1121,7 @@ async function saveAnamnese(){
 }
 /* alertas clínicos derivados */
 function anamneseFor(pid){return anamneses.find(a=>a.patient_id===pid);}
+function noAnam(pid){const p=patients.find(x=>x.id===pid);return !anamneseFor(pid)&&!(p&&p.anam_paper_at);}
 function alertsFor(a){
   if(!a||!a.data)return [];
   const d=a.data,out=[];
@@ -1170,7 +1171,7 @@ function renderDash(){
   const acts=[];const actSeen=new Set();
   upcoming.forEach(a=>{
     const p=patients.find(x=>x.id===a.patient_id);
-    if(p&&!anamneseFor(p.id)&&!actSeen.has(p.id)){actSeen.add(p.id);
+    if(p&&noAnam(p.id)&&!actSeen.has(p.id)){actSeen.add(p.id);
       acts.push({ic:'⚠️',t:`<b>${esc(p.full_name)}</b> — ${L('cita ','consulta ')}${dayLabel(a.starts_at).toLowerCase()} ${L('sin anamnesis firmada','sem anamnese assinada')}`,cta:L('Resolver','Resolver'),fn:`openDetail('${p.id}')`});}
   });
   const overs=[];
@@ -1202,7 +1203,7 @@ function renderDash(){
       return `<div class="today-row" onclick="openApptAct('${a.id}')">
         <div class="tm">${timeOf(a.starts_at)}<div style="font-size:9.5px;font-weight:600;color:${isToday?'var(--rose2)':'var(--muted)'};letter-spacing:.3px">${dayLabel(a.starts_at)}</div></div>
         ${p?`<div class="avatar" style="width:34px;height:34px;font-size:13px">${avatarHTML(p)}</div>`:''}
-        <div><div class="tn">${p?esc(p.full_name):'—'}</div><div class="tt">${esc(a.treatment||'')}${p&&!anamneseFor(p.id)?' · <span style="color:#d98e2b">⚠ '+L('sin anamnesis','sem anamnese')+'</span>':''}</div></div>
+        <div><div class="tn">${p?esc(p.full_name):'—'}</div><div class="tt">${esc(a.treatment||'')}${p&&noAnam(p.id)?' · <span style="color:#d98e2b">⚠ '+L('sin anamnesis','sem anamnese')+'</span>':''}</div></div>
         ${isToday&&p&&live(a)?`<button class="btn sm st" onclick="event.stopPropagation();startAtt('${a.id}')">${a.status==='en_consulta'?L('Continuar','Continuar'):L('Comenzar','Começar')}</button>`:`<span class="st stag" style="${stC[a.status]||''}">${stl(a.status)}</span>`}</div>`;
     }).join(''):`<div class="empty">${L('Sin citas próximas — buen momento para follow-ups ✨','Sem consultas próximas — bom momento para follow-ups ✨')}</div>`}
   </div>
@@ -1487,7 +1488,7 @@ function clocksFor(p){
 }
 function scoreFor(p,an,clocks){
   let s=40,why=[];
-  if(an){s+=20;why.push(L('Anamnesis firmada +20','Anamnese assinada +20'));}else why.push(L('Anamnesis pendiente +0','Anamnese pendente +0'));
+  if(an){s+=20;why.push(L('Anamnesis firmada +20','Anamnese assinada +20'));}else if(p.anam_paper_at){s+=20;why.push(L('Anamnesis en papel +20','Anamnese em papel +20'));}else why.push(L('Anamnesis pendiente +0','Anamnese pendente +0'));
   if((p.procedures||[]).length){s+=15;why.push(L('Historial activo +15','Histórico ativo +15'));}
   const over=clocks.filter(k=>k.status==='over').length;
   if((p.procedures||[]).length&&!over){s+=15;why.push(L('Tratamientos al día +15','Tratamentos em dia +15'));}
@@ -1503,7 +1504,7 @@ function waLink(p){
   return 'https://wa.me/'+d+'?text='+encodeURIComponent('Hola '+first+' ✨ Te escribimos de Harmony Clinic.');
 }
 function nextActionFor(p,an,clocks,pQuotes){
-  if(!an)return{msg:L('La anamnesis aún no fue realizada. Es el primer paso de seguridad clínica.','A anamnese ainda não foi feita. É o primeiro passo de segurança clínica.'),cta:L('Realizar anamnesis','Realizar anamnese'),fn:'openWizard()'};
+  if(!an&&!p.anam_paper_at)return{msg:L('La anamnesis aún no fue realizada. Es el primer paso de seguridad clínica.','A anamnese ainda não foi feita. É o primeiro passo de segurança clínica.'),cta:L('Realizar anamnesis','Realizar anamnese'),fn:'openWizard()'};
   const urgent=clocks.find(k=>k.status==='over')||clocks.find(k=>k.status==='due');
   if(urgent)return{msg:urgent.status==='over'?L(urgent.c.label+': mantenimiento vencido hace '+(-urgent.left)+' días. Buen momento para reactivar.',urgent.c.label+': manutenção vencida há '+(-urgent.left)+' dias. Bom momento para reativar.'):L(urgent.c.label+': vence en '+urgent.left+' días. Proponer manutención ahora.',urgent.c.label+': vence em '+urgent.left+' dias. Propor manutenção agora.'),cta:L('Crear cotización','Criar cotização'),fn:"startQuoteFor('"+p.id+"')"};
   const open=pQuotes.find(q=>q.status==='propuesta');
@@ -1596,9 +1597,9 @@ function renderPTab(){
     el.innerHTML=`
      <div class="card"><div class="section-t" style="margin:0 0 6px"><span>✓ Compliance</span></div>
        <div class="anam-status" style="flex-wrap:wrap;gap:8px">
-         ${an?`<span class="achip ok">✓ ${tr('anam_done')} ${fmtDate(an.signed_at||an.created_at)}</span>`:`<span class="achip amber">✗ ${L('Anamnesis pendiente','Anamnese pendente')}</span>`}
+         ${an?`<span class="achip ok">✓ ${tr('anam_done')} ${fmtDate(an.signed_at||an.created_at)}</span>`:p.anam_paper_at?`<span class="achip ok">📄 ${L('Anamnesis en papel','Anamnese em papel')}${p.anam_paper_loc?' · '+esc(p.anam_paper_loc):''}</span>`:`<span class="achip amber">✗ ${L('Anamnesis pendiente','Anamnese pendente')}</span>`}
          ${an&&an.image_consent?`<span class="achip ok">📸 ${tr('anam_img')}</span>`:`<span class="achip amber">📸 ${L('Imagen: no autorizada','Imagem: não autorizada')}</span>`}</div>
-       <button class="btn sm ${an?'ghost':''}" style="margin-top:12px" onclick="openWizard()">${an?tr('anam_view'):tr('anam_do')}</button></div>
+       <button class="btn sm ${an?'ghost':''}" style="margin-top:12px" onclick="openWizard()">${an?tr('anam_view'):tr('anam_do')}</button>${an?'':` <button class="btn sm ghost" style="margin-top:12px" onclick="paOpen('${p.id}')">📄 ${p.anam_paper_at?L('Editar la de papel','Editar a de papel'):L('Ya la llenó en papel','Já preencheu em papel')}</button>`}</div>
      <div class="card" style="margin-top:12px"><div class="section-t" style="margin:0 0 6px"><span>${L('Datos','Dados')}</span></div>
        <div class="facts" style="margin:0;gap:16px">
          <div class="fact"><small>${tr('skin')}</small><b>${p.skin_type||'—'}</b></div>
