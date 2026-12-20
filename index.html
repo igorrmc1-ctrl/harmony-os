@@ -242,6 +242,7 @@
 <script src="movil.js"></script>
 <script src="archivo.js"></script>
 <script src="expediente.js"></script>
+<script src="historial.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -688,7 +689,7 @@ async function loadAll(){
     db.from('product_costs').select('*').order('name',{ascending:true})
   ]);
   loadBad([p,q,an,ap,ph,ex,fc,pc]);
-  if(!p.error)patients=(p.data||[]).map(x=>({...x,procedures:(x.procedures||[]).sort((a,b)=>String(b.performed_at||'').localeCompare(String(a.performed_at||'')))}));
+  if(!p.error)patients=(p.data||[]).map(x=>({...x,procedures:(x.procedures||[]).filter(r=>!r.voided_at).sort((a,b)=>String(b.performed_at||'').localeCompare(String(a.performed_at||'')))}));
   if(!q.error)quotes=q.data||[];
   if(!an.error)anamneses=an.data||[];
   if(!ap.error)appts=ap.data||[];
