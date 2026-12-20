@@ -243,6 +243,7 @@
 <script src="archivo.js"></script>
 <script src="expediente.js"></script>
 <script src="historial.js"></script>
+<script src="citas.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -1529,7 +1530,7 @@ function renderDetail(){
   const sc=scoreFor(p,an,clocks);
   const alertLang=lang==='pt'?'pt':'es';
   const visits=(p.procedures||[]).length;
-  const stage=p.vip?'VIP':(visits>=3?L('Recurrente','Recorrente'):(visits>=1?L('Paciente','Paciente'):L('Nueva','Nova')));
+  const stage=p.vip?'VIP':(visits>=3?L('Recurrente','Recorrente'):(visits>=1?L('Paciente','Paciente'):isPre(p)?L('Pre consulta','Pré-consulta'):L('Nueva','Nova')));
   const urgent=clocks.find(k=>k.status==='over')||clocks.find(k=>k.status==='due');
   const pending=pQuotes.filter(q=>q.status==='propuesta').reduce((a,q)=>a+(q.total_cents||0)/100,0);
   const nextAp=appts.filter(a=>a.patient_id===p.id&&a.status!=='cancelada'&&new Date(a.starts_at)>new Date()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0];
@@ -1909,7 +1910,7 @@ function renderAgenda(){
    (list.length?list.map(a=>{const p=patientOf(a);return `<div class="card appt2" style="flex-wrap:wrap" onclick="openApptAct('${a.id}')">
       <div class="at">${timeOf(a.starts_at)}<small>${a.duration_min}min</small></div>
       <div class="avatar" style="width:38px;height:38px;font-size:14px">${p?avatarHTML(p):'?'}</div>
-      <div style="min-width:0"><div style="font-size:14.5px;font-weight:600">${p?esc(p.full_name):L('(sin paciente)','(sem paciente)')}</div><div style="font-size:12px;color:var(--muted)">${esc(a.treatment||'')}</div></div>
+      <div style="min-width:0"><div style="font-size:14.5px;font-weight:600">${p?esc(p.full_name):L('(sin paciente)','(sem paciente)')}${a.source==='online'?' <span class="cnew">🌐 '+L('por el link','pelo link')+'</span>':''}</div><div style="font-size:12px;color:var(--muted)">${esc(a.treatment||'')}</div></div>
       <span class="stbadge st-${a.status}" style="margin-left:auto">${stl(a.status)}</span>${apptFlowBtn(a,true)}</div>`;}).join('')
     :`<div class="empty">${L('Sin citas este día.','Sem consultas neste dia.')}</div>`);
 }
