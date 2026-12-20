@@ -241,6 +241,7 @@
 <script src="base.js"></script>
 <script src="movil.js"></script>
 <script src="archivo.js"></script>
+<script src="expediente.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -784,7 +785,7 @@ function renderTotals(){
 }
 function renderPatientSelect(){
   const sel=document.getElementById('qPatient');if(!sel)return;const cur=sel.value;
-  sel.innerHTML=`<option value="">— ${tr('no_patient')} —</option>`+patients.map(p=>`<option value="${p.id}">${p.full_name}</option>`).join('');
+  sel.innerHTML=`<option value="">— ${tr('no_patient')} —</option>`+patients.map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
   if(cur)sel.value=cur;
 }
 async function saveQuote(accepted){
@@ -827,7 +828,7 @@ function cqSync(){cqRows.forEach((r,i)=>{
   if(iEl)r.insumoId=iEl.value;if(iqEl)r.insumoQty=iqEl.value;
 });}
 function insumoOptionsHTML(){
-  return `<option value="">— ${L('insumo','insumo')} —</option>`+productCosts.map(pc=>`<option value="${pc.id}">${pc.name} (${money(cpu(pc))}/${pc.unit_label})</option>`).join('');
+  return `<option value="">— ${L('insumo','insumo')} —</option>`+productCosts.map(pc=>`<option value="${pc.id}">${esc(pc.name)} (${money(cpu(pc))}/${esc(pc.unit_label)})</option>`).join('');
 }
 function cpu(pc){return pc&&pc.yield_qty>0?(pc.total_cost_cents||0)/100/pc.yield_qty:0;}
 function cqCalcCost(i){
@@ -848,7 +849,7 @@ function renderCloseQuoteModal(){
     <div class="wz-sub" style="margin-bottom:10px">${L('Confirma lo realmente aplicado en cada tratamiento — puedes escribir o escanear la caja del producto.','Confirme o que foi realmente aplicado em cada tratamento — você pode digitar ou escanear a caixa do produto.')}</div>
     ${saleSafety()}
     ${cqRows.map((r,i)=>`<div class="field" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-      <div style="display:flex;align-items:center;gap:6px"><label style="flex:1;margin:0">${r.name}</label><span class="rm" style="cursor:pointer;font-size:12px" onclick="cqRemoveRow(${i})">✕ ${L('quitar','remover')}</span></div>
+      <div style="display:flex;align-items:center;gap:6px"><label style="flex:1;margin:0">${esc(r.name)}</label><span class="rm" style="cursor:pointer;font-size:12px" onclick="cqRemoveRow(${i})">✕ ${L('quitar','remover')}</span></div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
         <input id="cqProduct_${i}" placeholder="${L('Producto / marca','Produto / marca')}" value="${(r.product||'').replace(/"/g,'&quot;')}" style="flex:1.3">
         <input id="cqLot_${i}" placeholder="${L('Lote','Lote')}" value="${(r.lot||'').replace(/"/g,'&quot;')}" style="flex:1">
@@ -1169,16 +1170,16 @@ function renderDash(){
   upcoming.forEach(a=>{
     const p=patients.find(x=>x.id===a.patient_id);
     if(p&&!anamneseFor(p.id)&&!actSeen.has(p.id)){actSeen.add(p.id);
-      acts.push({ic:'⚠️',t:`<b>${p.full_name}</b> — ${L('cita ','consulta ')}${dayLabel(a.starts_at).toLowerCase()} ${L('sin anamnesis firmada','sem anamnese assinada')}`,cta:L('Resolver','Resolver'),fn:`openDetail('${p.id}')`});}
+      acts.push({ic:'⚠️',t:`<b>${esc(p.full_name)}</b> — ${L('cita ','consulta ')}${dayLabel(a.starts_at).toLowerCase()} ${L('sin anamnesis firmada','sem anamnese assinada')}`,cta:L('Resolver','Resolver'),fn:`openDetail('${p.id}')`});}
   });
   const overs=[];
   patients.forEach(p=>clocksFor(p).forEach(k=>{if(k.status==='over')overs.push({p,k});}));
   overs.sort((a,b)=>a.k.left-b.k.left);
-  overs.slice(0,3).forEach(({p,k})=>acts.push({ic:'🕐',t:`<b>${p.full_name}</b> — ${k.c.label} ${L('vencido hace ','vencido há ')}${-k.left}${L(' días',' dias')}`,cta:'💬 WhatsApp',fn:`dashWa('${p.id}')`}));
+  overs.slice(0,3).forEach(({p,k})=>acts.push({ic:'🕐',t:`<b>${esc(p.full_name)}</b> — ${k.c.label} ${L('vencido hace ','vencido há ')}${-k.left}${L(' días',' dias')}`,cta:'💬 WhatsApp',fn:`dashWa('${p.id}')`}));
   open.slice(0,3).forEach(q=>{
     const p=patients.find(x=>x.id===q.patient_id);if(!p)return;
     const age=daysAgo(q.created_at);
-    if(age>=2)acts.push({ic:'✦',t:`<b>${p.full_name}</b> — ${L('propuesta de ','proposta de ')}${money((q.total_cents||0)/100)} ${L('abierta hace ','aberta há ')}${age}${L(' días',' dias')}`,cta:'💬 Follow-up',fn:`dashWa('${p.id}')`});
+    if(age>=2)acts.push({ic:'✦',t:`<b>${esc(p.full_name)}</b> — ${L('propuesta de ','proposta de ')}${money((q.total_cents||0)/100)} ${L('abierta hace ','aberta há ')}${age}${L(' días',' dias')}`,cta:'💬 Follow-up',fn:`dashWa('${p.id}')`});
   });
 
   /* aniversários da semana */
@@ -1200,7 +1201,7 @@ function renderDash(){
       return `<div class="today-row" onclick="openApptAct('${a.id}')">
         <div class="tm">${timeOf(a.starts_at)}<div style="font-size:9.5px;font-weight:600;color:${isToday?'var(--rose2)':'var(--muted)'};letter-spacing:.3px">${dayLabel(a.starts_at)}</div></div>
         ${p?`<div class="avatar" style="width:34px;height:34px;font-size:13px">${avatarHTML(p)}</div>`:''}
-        <div><div class="tn">${p?esc(p.full_name):'—'}</div><div class="tt">${a.treatment||''}${p&&!anamneseFor(p.id)?' · <span style="color:#d98e2b">⚠ '+L('sin anamnesis','sem anamnese')+'</span>':''}</div></div>
+        <div><div class="tn">${p?esc(p.full_name):'—'}</div><div class="tt">${esc(a.treatment||'')}${p&&!anamneseFor(p.id)?' · <span style="color:#d98e2b">⚠ '+L('sin anamnesis','sem anamnese')+'</span>':''}</div></div>
         ${isToday&&p&&live(a)?`<button class="btn sm st" onclick="event.stopPropagation();startAtt('${a.id}')">${a.status==='en_consulta'?L('Continuar','Continuar'):L('Comenzar','Começar')}</button>`:`<span class="st stag" style="${stC[a.status]||''}">${stl(a.status)}</span>`}</div>`;
     }).join(''):`<div class="empty">${L('Sin citas próximas — buen momento para follow-ups ✨','Sem consultas próximas — bom momento para follow-ups ✨')}</div>`}
   </div>
@@ -1274,11 +1275,11 @@ function renderFinance(){
   </div>
   <div class="card" style="margin-top:12px">
     <div class="section-t" style="margin:0 0 6px"><span>📊 ${L('Tratamientos del mes','Tratamentos do mês')} · ${monthLbl(mm)}</span></div>
-    ${topTreat.length?topTreat.map(t=>`<div class="today-row" style="cursor:default"><div><div class="tn">${t.name}</div><div class="tt">${t.n} ${L('realizados','realizados')}${t.cost?' · '+L('margen ','margem ')+money(t.rev-t.cost):''}</div></div><div class="chip"><b>${money(t.rev)}</b></div></div>`).join(''):`<div class="empty">${L('Sin procedimientos este mes.','Sem procedimentos este mês.')}</div>`}
+    ${topTreat.length?topTreat.map(t=>`<div class="today-row" style="cursor:default"><div><div class="tn">${esc(t.name)}</div><div class="tt">${t.n} ${L('realizados','realizados')}${t.cost?' · '+L('margen ','margem ')+money(t.rev-t.cost):''}</div></div><div class="chip"><b>${money(t.rev)}</b></div></div>`).join(''):`<div class="empty">${L('Sin procedimientos este mes.','Sem procedimentos este mês.')}</div>`}
   </div>
   <div class="card" style="margin-top:12px">
     <div class="section-t" style="margin:0 0 6px"><span>🧾 ${L('Gastos del mes','Despesas do mês')} · ${money(expM)}</span></div>
-    ${expList.length?expList.map(x=>`<div class="today-row" style="cursor:default"><div><div class="tn">${x.description||'—'}${x.is_recurring?' · 🔁':''}</div><div class="tt">${fmtDate(x.expense_date)} · ${x.category||'otros'}${x.is_recurring?' · '+L('recurrente','recorrente'):''}</div></div><div class="chip"><b>${money((x.amount_cents||0)/100)}</b></div><span class="rm" style="margin-left:8px;cursor:pointer" onclick="deleteExpense('${x.id}')">✕</span></div>`).join(''):`<div class="empty">${L('Sin gastos registrados este mes.','Sem despesas registradas este mês.')}</div>`}
+    ${expList.length?expList.map(x=>`<div class="today-row" style="cursor:default"><div><div class="tn">${esc(x.description||'—')}${x.is_recurring?' · 🔁':''}</div><div class="tt">${fmtDate(x.expense_date)} · ${x.category||'otros'}${x.is_recurring?' · '+L('recurrente','recorrente'):''}</div></div><div class="chip"><b>${money((x.amount_cents||0)/100)}</b></div><span class="rm" style="margin-left:8px;cursor:pointer" onclick="deleteExpense('${x.id}')">✕</span></div>`).join(''):`<div class="empty">${L('Sin gastos registrados este mes.','Sem despesas registradas este mês.')}</div>`}
   </div>`;
 }
 function openExpenseModal(){
@@ -1359,7 +1360,7 @@ function openInsumosModal(){
 }
 function renderInsumosList(){
   const el=document.getElementById('insList');if(!el)return;
-  el.innerHTML=productCosts.length?productCosts.map(pc=>`<div class="today-row" style="cursor:default"><div><div class="tn">${pc.name}</div><div class="tt">${money(pc.total_cost_cents/100)} ${L('cada','a cada')} ${pc.yield_qty} ${pc.unit_label} → ${money(cpu(pc))}/${pc.unit_label}</div></div><span class="rm" style="cursor:pointer" onclick="deleteInsumo('${pc.id}')">✕</span></div>`).join(''):`<div class="empty">${L('Sin insumos registrados todavía.','Sem insumos cadastrados ainda.')}</div>`;
+  el.innerHTML=productCosts.length?productCosts.map(pc=>`<div class="today-row" style="cursor:default"><div><div class="tn">${esc(pc.name)}</div><div class="tt">${money(pc.total_cost_cents/100)} ${L('cada','a cada')} ${pc.yield_qty} ${esc(pc.unit_label)} → ${money(cpu(pc))}/${esc(pc.unit_label)}</div></div><span class="rm" style="cursor:pointer" onclick="deleteInsumo('${pc.id}')">✕</span></div>`).join(''):`<div class="empty">${L('Sin insumos registrados todavía.','Sem insumos cadastrados ainda.')}</div>`;
 }
 async function saveInsumo(){
   const name=document.getElementById('insName').value.trim();
@@ -1403,7 +1404,7 @@ function renderDetail_legacy(){
   const alertLang=lang==='pt'?'pt':'es';
   document.getElementById('detailCard').innerHTML=`
     <div class="phead"><div class="avatar">${avatarHTML(p)}</div>
-      <div><div style="font-size:19px;font-weight:600">${p.full_name}${p.vip?'<span class="vip">VIP</span>':''}</div>
+      <div><div style="font-size:19px;font-weight:600">${esc(p.full_name)}${p.vip?'<span class="vip">VIP</span>':''}</div>
         <div class="muted" style="font-size:13px;margin-top:3px">${fmtDate(p.birth_date)}${p.phone?' · '+p.phone:''}</div></div>
       <div class="facts"><div class="fact"><small>${tr('skin')}</small><b>${p.skin_type||'—'}</b></div>
         <div class="fact"><small>${tr('allergy')}</small><b>${(an&&an.data&&an.data.allergies&&an.data.allergies.yes)?(an.data.allergies.detail||'Sí'):(p.allergies||'—')}</b></div>
@@ -1412,7 +1413,7 @@ function renderDetail_legacy(){
     <div class="section-t"><span>Anamnesis</span><button class="btn sm ${an?'ghost':''}" onclick="openWizard()">${an?tr('anam_view'):tr('anam_do')}</button></div>
     <div>${an?`<div class="anam-status"><span class="achip ok">✓ ${tr('anam_done')} ${fmtDate(an.signed_at||an.created_at)}</span>${an.image_consent?`<span class="achip ok">📸 ${tr('anam_img')}</span>`:''}</div>`:`<div class="empty">${tr('anam_none')}</div>`}</div>
     <div class="section-t"><span>${tr('tl')}</span><button class="btn sm" onclick="openProcModal()">${tr('add_proc')}</button></div>
-    <div>${(p.procedures||[]).map(pr=>`<div class="proc"><div class="dot"></div><div><div class="pn">${pr.name}</div><div class="pd">${pr.product||'—'} · ${fmtDate(pr.performed_at)}</div></div><div class="pv">${money((pr.value_cents||0)/100)}</div></div>`).join('')||`<div class="empty">—</div>`}</div>
+    <div>${(p.procedures||[]).map(pr=>`<div class="proc"><div class="dot"></div><div><div class="pn">${esc(pr.name)}</div><div class="pd">${esc(pr.product||'—')} · ${fmtDate(pr.performed_at)}</div></div><div class="pv">${money((pr.value_cents||0)/100)}</div></div>`).join('')||`<div class="empty">—</div>`}</div>
     <div class="section-t"><span>${tr('quotes_t')}</span><button class="btn sm ghost" onclick="startQuoteFor('${p.id}')">+ ${tr('quote')}</button></div>
     <div>${pQuotes.map(qq=>`<div class="quote-row"><span class="stag">${qq.status||'propuesta'}</span><span class="qd">${fmtDate(qq.created_at)}</span><span>${(qq.items||[]).length} items</span><span class="qt">${money((qq.total_cents||0)/100)}</span></div>`).join('')||`<div class="empty">${tr('no_quotes')}</div>`}</div>`;
 }
@@ -1511,7 +1512,7 @@ function nextActionFor(p,an,clocks,pQuotes){
 }
 function eventsFor(p,an,pQuotes){
   const ev=[];
-  (p.procedures||[]).forEach(x=>ev.push({d:x.performed_at||x.created_at,ic:'◈',t:x.name,m:[x.product,x.area,x.applied_qty].filter(Boolean).join(' · '),v:money((x.value_cents||0)/100)}));
+  (p.procedures||[]).forEach(x=>ev.push({d:x.performed_at||x.created_at,ic:'◈',t:esc(x.name),m:esc([x.product,x.area,x.applied_qty].filter(Boolean).join(' · ')),v:money((x.value_cents||0)/100)}));
   pQuotes.forEach(q=>ev.push({d:q.created_at,ic:'✦',t:L('Cotización','Cotização')+' · '+qLabel(q),m:esc(qNames(q)),v:money((q.total_cents||0)/100)}));
   if(an)ev.push({d:an.signed_at||an.created_at,ic:'✓',t:L('Anamnesis firmada','Anamnese assinada'),m:an.image_consent?L('Uso de imagen autorizado','Uso de imagem autorizado'):'',v:''});
   if(p.created_at)ev.push({d:p.created_at,ic:'◇',t:L('Paciente registrada','Paciente registrada'),m:'',v:''});
@@ -1533,7 +1534,7 @@ function renderDetail(){
   document.getElementById('detailCard').innerHTML=`
    <div class="card">
     <div class="phead"><div class="avatar">${avatarHTML(p)}</div>
-      <div><div style="font-size:19px;font-weight:600">${p.full_name} <span class="vip">${stage}</span></div>
+      <div><div style="font-size:19px;font-weight:600">${esc(p.full_name)} <span class="vip">${stage}</span></div>
         <div class="muted" style="font-size:13px;margin-top:3px">${fmtDate(p.birth_date)}${p.phone?' · '+p.phone:''}</div>
         <div class="score" style="margin-top:7px"><span class="sdot" style="background:${sc.color}"></span><b>${sc.s}</b> Health Score · <a style="color:var(--rose2);cursor:pointer" onclick="toast('${sc.why.join(' · ').replace(/'/g,'')}')">${L('¿por qué?','por quê?')}</a></div></div>
       <div class="facts">
@@ -1574,7 +1575,7 @@ function renderPTab(){
          <div><div class="cn">${k.c.label}</div><div class="cs">${k.status==='never'?L('Nunca realizado','Nunca realizado'):fmtDate(k.last)+' · '+L('hace ','há ')+k.ds+L(' días',' dias')}</div></div>
          <span class="tag2 t-${k.status}">${k.status==='never'?'—':k.status==='ok'?'OK':k.status==='due'?L('vence en ','vence em ')+k.left+'d':L('vencido','vencido')}</span></div>`).join('')}</div>
      ${lastP?`<div class="card" style="margin-top:12px"><div class="section-t" style="margin:0 0 6px"><span>${L('Última consulta','Última consulta')}</span></div>
-       <div class="ev" style="border:none;padding:4px 0"><div class="eic">◈</div><div><div class="et">${lastP.name}</div><div class="em">${[lastP.product,lastP.area,lastP.applied_qty].filter(Boolean).join(' · ')}</div></div><div class="ev-r"><div class="ed">${fmtDate(lastP.performed_at)}</div><div class="evv">${money((lastP.value_cents||0)/100)}</div></div></div></div>`:''}`;
+       <div class="ev" style="border:none;padding:4px 0"><div class="eic">◈</div><div><div class="et">${esc(lastP.name)}</div><div class="em">${esc([lastP.product,lastP.area,lastP.applied_qty].filter(Boolean).join(' · '))}</div></div><div class="ev-r"><div class="ed">${fmtDate(lastP.performed_at)}</div><div class="evv">${money((lastP.value_cents||0)/100)}</div></div></div></div>`:''}`;
   }else if(pTab==='jor'){
     const evs=eventsFor(p,an,pQuotes);
     el.innerHTML=`<div class="card">${evs.map(e=>`<div class="ev"><div class="eic">${e.ic}</div><div><div class="et">${e.t}</div>${e.m?`<div class="em">${e.m}</div>`:''}</div><div class="ev-r"><div class="ed">${fmtDate(e.d)}</div>${e.v?`<div class="evv">${e.v}</div>`:''}</div></div>`).join('')||`<div class="empty">—</div>`}</div>`;
@@ -1891,7 +1892,7 @@ function renderAgenda(){
     const days=week.map((d,i)=>{
       const list=apptsOn(d).filter(a=>a.status!=='cancelada');tot+=list.length;
       return `<div class="wkday ${d===today?'today':''}"><div class="wkh"><b>${DN[i]}</b> <small>${parseInt(d.slice(8),10)}/${d.slice(5,7)}</small><span class="wkcount ${list.length?'has':''}">${list.length} ${L('paciente','paciente')}${list.length===1?'':'s'}</span></div>
-        ${list.map(a=>{const p=patientOf(a);return `<div class="wkslot" onclick="openApptAct('${a.id}')"><div class="wt">${timeOf(a.starts_at)}</div><div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:600">${p?p.full_name:'—'}</div><div style="font-size:11.5px;color:var(--muted)">${a.treatment||''}</div></div><span class="stbadge st-${a.status}">${stl(a.status)}</span></div>`;}).join('')||`<div class="empty" style="padding:2px 2px 6px">${L('Libre','Livre')}</div>`}</div>`;}).join('');
+        ${list.map(a=>{const p=patientOf(a);return `<div class="wkslot" onclick="openApptAct('${a.id}')"><div class="wt">${timeOf(a.starts_at)}</div><div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:600">${p?esc(p.full_name):'—'}</div><div style="font-size:11.5px;color:var(--muted)">${esc(a.treatment||'')}</div></div><span class="stbadge st-${a.status}">${stl(a.status)}</span></div>`;}).join('')||`<div class="empty" style="padding:2px 2px 6px">${L('Libre','Livre')}</div>`}</div>`;}).join('');
     el.innerHTML=`<div class="wknav"><button onclick="shiftWeek(-1)">‹</button><b>${L('Semana del ','Semana de ')}${parseInt(week[0].slice(8),10)}/${week[0].slice(5,7)}</b><button onclick="shiftWeek(1)">›</button><span class="wktot">${tot} ${L('citas','consultas')}</span></div>${days}`;
     return;
   }
@@ -1906,7 +1907,7 @@ function renderAgenda(){
    (list.length?list.map(a=>{const p=patientOf(a);return `<div class="card appt2" style="flex-wrap:wrap" onclick="openApptAct('${a.id}')">
       <div class="at">${timeOf(a.starts_at)}<small>${a.duration_min}min</small></div>
       <div class="avatar" style="width:38px;height:38px;font-size:14px">${p?avatarHTML(p):'?'}</div>
-      <div style="min-width:0"><div style="font-size:14.5px;font-weight:600">${p?esc(p.full_name):L('(sin paciente)','(sem paciente)')}</div><div style="font-size:12px;color:var(--muted)">${a.treatment||''}</div></div>
+      <div style="min-width:0"><div style="font-size:14.5px;font-weight:600">${p?esc(p.full_name):L('(sin paciente)','(sem paciente)')}</div><div style="font-size:12px;color:var(--muted)">${esc(a.treatment||'')}</div></div>
       <span class="stbadge st-${a.status}" style="margin-left:auto">${stl(a.status)}</span>${apptFlowBtn(a,true)}</div>`;}).join('')
     :`<div class="empty">${L('Sin citas este día.','Sem consultas neste dia.')}</div>`);
 }
@@ -1916,7 +1917,7 @@ function openApptModal(){
   editingApptId=null;
   document.getElementById('ovApptTitle').textContent=L('Nueva cita','Nova consulta');
   const sel=document.getElementById('apPatient');
-  sel.innerHTML=patients.map(p=>`<option value="${p.id}">${p.full_name}</option>`).join('');
+  sel.innerHTML=patients.map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
   document.getElementById('apTreat').innerHTML=['Valoración'].concat(Object.values(ALL_ITEMS).map(i=>i.name)).map(n=>`<option>${n}</option>`).join('');
   document.getElementById('apDate').value=agDate||localISO(new Date());
   document.getElementById('apTime').value='10:00';document.getElementById('apNotes').value='';document.getElementById('apDur').value='60';
@@ -1928,7 +1929,7 @@ function openEditApptModal(){
   editingApptId=curAppt.id;
   document.getElementById('ovApptTitle').textContent=L('Editar cita','Editar consulta');
   const sel=document.getElementById('apPatient');
-  sel.innerHTML=patients.map(p=>`<option value="${p.id}">${p.full_name}</option>`).join('');
+  sel.innerHTML=patients.map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
   document.getElementById('apTreat').innerHTML=['Valoración'].concat(Object.values(ALL_ITEMS).map(i=>i.name)).map(n=>`<option>${n}</option>`).join('');
   sel.value=curAppt.patient_id||'';
   const st=new Date(curAppt.starts_at);
@@ -1966,8 +1967,8 @@ function openApptAct(id){
   curAppt=appts.find(a=>a.id===id);if(!curAppt)return;
   const p=patientOf(curAppt);
   document.getElementById('apActBody').innerHTML=`
-    <h3>${p?p.full_name:L('Cita','Consulta')} · ${timeOf(curAppt.starts_at)}</h3>
-    <div class="muted" style="font-size:12.5px;margin:-6px 0 14px">${fmtDate(apDay(curAppt))} · ${curAppt.treatment||''} · ${curAppt.duration_min}min</div>
+    <h3>${p?esc(p.full_name):L('Cita','Consulta')} · ${timeOf(curAppt.starts_at)}</h3>
+    <div class="muted" style="font-size:12.5px;margin:-6px 0 14px">${fmtDate(apDay(curAppt))} · ${esc(curAppt.treatment||'')} · ${curAppt.duration_min}min</div>
     ${apptFlowBtn(curAppt)}${p&&p.phone?`<button class="wa" style="width:100%;justify-content:center;margin-bottom:8px" onclick="waConfirm()">💬 ${L('Confirmar por WhatsApp','Confirmar por WhatsApp')}</button>`:''}
     ${p&&p.email?`<button class="btn ghost full" style="margin-bottom:8px" onclick="sendApptEmail('${curAppt.id}')">✉️ ${L('Reenviar confirmación por e-mail','Reenviar confirmação por e-mail')}</button>`:''}
     <button class="btn ghost full" style="margin-bottom:8px" onclick="icsDownload()">📅 ${L('Agregar a mi calendario (.ics)','Adicionar ao meu calendário (.ics)')}</button>
