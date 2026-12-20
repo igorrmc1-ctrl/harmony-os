@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <style>
   :root{--bg:#0E0E12;--surface:#16161C;--surface2:#1E1E26;--border:#2A2A34;--rose:#C97B8E;--rose2:#E8A0B4;--gold:#C9A66B;--green:#8FC7A1;--text:#F4F4F7;--muted:#8A8A96;--radius:16px;}
   *{box-sizing:border-box;margin:0;padding:0;}
@@ -621,7 +621,7 @@ function setLang(l){lang=l;document.getElementById('pt').classList.toggle('on',l
 function refreshLoginTexts(){const $=i=>document.getElementById(i);if(!$('loginSub'))return;const m=authMode;
   $('loginSub').textContent=m==='login'?tr('login_sub'):m==='forgot'?L('Te enviaremos un enlace para crear una nueva contraseña','Vamos enviar um link para você criar uma nova senha'):L('Crea tu nueva contraseña','Crie a sua nova senha');
   $('fEmail').style.display=m==='newpass'?'none':'';$('fPass').style.display=m==='forgot'?'none':'';$('fPass2').style.display=m==='newpass'?'':'none';
-  $('lblEmail').textContent=tr('lbl_email');$('lblPass').textContent=m==='newpass'?L('Nueva contraseña (mínimo 8 caracteres)','Nova senha (mínimo 8 caracteres)'):tr('lbl_pass');
+  $('lblEmail').textContent=tr('lbl_email');$('lblPass').textContent=m==='newpass'?L('Nueva contraseña (mínimo 12 caracteres)','Nova senha (mínimo 12 caracteres)'):tr('lbl_pass');
   $('lblPass2').textContent=L('Confirma la contraseña','Confirme a senha');$('password').autocomplete=m==='newpass'?'new-password':'current-password';
   $('authBtn').textContent=m==='login'?tr('enter'):m==='forgot'?L('Enviar enlace','Enviar link'):L('Guardar contraseña','Salvar senha');
   $('toggleAuth').innerHTML=m==='login'?`<a onclick="setAuthMode('forgot')">${L('¿Olvidaste tu contraseña?','Esqueci minha senha')}</a>`:m==='forgot'?`<a onclick="setAuthMode('login')">${L('Volver a entrar','Voltar para o login')}</a>`:`<a onclick="cancelNewPass()">${L('Ahora no','Agora não')}</a>`;}
@@ -633,7 +633,7 @@ function setAuthMode(m){authMode=m;document.getElementById('password').value='';
 function authErr(e){const c=(e&&e.code)||'';
   if(c==='invalid_credentials')return L('Correo o contraseña incorrectos.','E-mail ou senha incorretos.');
   if(c==='same_password')return L('La nueva contraseña debe ser diferente a la anterior.','A nova senha precisa ser diferente da anterior.');
-  if(c==='weak_password')return L('Contraseña muy débil. Usa una más larga, con letras y números.','Senha muito fraca. Use uma mais longa, com letras e números.');
+  if(c==='weak_password')return L('Esa contraseña es fácil de adivinar o ya apareció en una filtración. Elige otra.','Essa senha é fácil de adivinhar ou já apareceu em um vazamento. Escolha outra.');
   if(/rate_limit/.test(c)||(e&&e.status===429))return L('Demasiados intentos. Espera unos minutos y vuelve a intentar.','Muitas tentativas. Espere alguns minutos e tente de novo.');
   if(/reauthentication|current_password/.test(c)||/session/i.test(c))return L('Por seguridad, pide un enlace nuevo en "¿Olvidaste tu contraseña?".','Por segurança, peça um novo link em "Esqueci minha senha".');
   if(c==='user_banned')return L('Esta cuenta está bloqueada.','Esta conta está bloqueada.');
@@ -644,7 +644,7 @@ async function doAuth(){
   if(authMode!=='newpass'&&!email){authMsg(L('Escribe tu correo.','Preencha o e-mail.'),'err');return;}
   if(authMode!=='forgot'&&!password){authMsg(L('Escribe tu contraseña.','Preencha a senha.'),'err');return;}
   if(authMode==='newpass'){
-    if(password.length<8){authMsg(L('Usa al menos 8 caracteres.','Use pelo menos 8 caracteres.'),'err');return;}
+    if(password.length<12){authMsg(L('Usa al menos 12 caracteres. Una frase corta funciona bien.','Use pelo menos 12 caracteres. Uma frase curta funciona bem.'),'err');return;}
     if(password!==document.getElementById('password2').value){authMsg(L('Las contraseñas no coinciden.','As senhas não coincidem.'),'err');return;}
   }
   btn.disabled=true;authMsg('...');
