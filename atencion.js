@@ -45,7 +45,7 @@ function weekDays(){const n=new Date();n.setDate(n.getDate()+(n.getDay()===6?2:n
 const bdIn=(p,w)=>p.birth_date&&w.some(d=>d.slice(5)===String(p.birth_date).slice(5,10));
 function attInsights(p,a){
   const o=[],an=anamneseFor(p.id),al=alertsFor(an),lg=lang==='pt'?'pt':'es';
-  if(!an)o.push(aLine('red',L('Anamnesis sin firmar','Anamnese sem assinatura'),L('Empieza por aquí: es necesaria antes de aplicar.','Comece por aqui: é necessária antes de aplicar.'),aBtn(L('Hacer anamnesis','Fazer anamnese'),'openWizard()')));
+  if(!an)o.push(aLine('red',L('Sin anamnesis en la app','Sem anamnese no app'),L('No es obligatoria por ahora. Confirma alergias, embarazo, enfermedades y medicamentos.','Não é obrigatória por enquanto. Confirme alergias, gravidez, doenças e medicamentos.'),aBtn(L('Hacer anamnesis','Fazer anamnese'),'openWizard()')));
   else if(al.length)o.push(aLine('red',al.map(x=>esc(x.l[lg])).join(', '),L('Confirma si sigue igual y valora antes de aplicar.','Confirme se continua igual e avalie antes de aplicar.')));
   const v=appts.filter(x=>x.patient_id===p.id&&x.notes&&x.id!==(a&&a.id)&&new Date(x.starts_at)<new Date()).sort((x,y)=>String(y.starts_at).localeCompare(String(x.starts_at)))[0];
   if(v)o.push(aLine('',L('Notas de la última cita','Notas da última consulta'),esc(v.notes)+' ('+fmtDate(apDay(v))+')'));
