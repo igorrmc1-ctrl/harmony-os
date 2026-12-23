@@ -378,6 +378,7 @@
 
   <div class="overlay" id="ovProc"><div class="modal"><h3 data-i18n="new_proc">Registrar procedimento</h3>
     <div class="field"><label data-i18n="f_proc">Procedimento</label><select id="prName"></select></div>
+    <div class="field"><label id="prDateLbl" for="prDate">Fecha en que se hizo</label><input id="prDate" type="date"></div>
     <div class="field"><label data-i18n="f_product">Produto / marca</label><input id="prProduct" placeholder="Dysport, Sculptra..."></div>
     <div class="field"><label data-i18n="f_lot">Lote</label><input id="prLot" placeholder="Lote do produto"></div>
     <div class="field"><label data-i18n="f_qty">Cantidad aplicada</label><input id="prQty" placeholder="ej. 40U, 2.5ml"></div>
@@ -723,7 +724,7 @@ async function savePatient(){
 async function saveProc(){
   const v=parseInt(document.getElementById('prValue').value||'0',10);if(!v)return;
   const cst=parseInt(document.getElementById('prCost').value||'0',10);
-  const rec={patient_id:currentPatient.id,name:document.getElementById('prName').value,product:[document.getElementById('prProduct').value,document.getElementById('prLot').value?('Lote '+document.getElementById('prLot').value):''].filter(Boolean).join(' · ')||null,applied_qty:document.getElementById('prQty').value||null,area:document.getElementById('prArea').value||null,value_cents:v*100,cost_cents:cst?cst*100:null,payment_method:document.getElementById('prPayment').value||null,performed_at:new Date().toISOString().slice(0,10)};
+  const rec={patient_id:currentPatient.id,name:document.getElementById('prName').value,product:[document.getElementById('prProduct').value,document.getElementById('prLot').value?('Lote '+document.getElementById('prLot').value):''].filter(Boolean).join(' · ')||null,applied_qty:document.getElementById('prQty').value||null,area:document.getElementById('prArea').value||null,value_cents:v*100,cost_cents:cst?cst*100:null,payment_method:document.getElementById('prPayment').value||null,performed_at:(d=>d&&d>='1990-01-01'&&d<=todayISO()?d:todayISO())(document.getElementById('prDate').value)};
   if(DEMO){currentPatient.procedures.unshift({...rec});}
   else{const btn=document.getElementById('saveProcBtn');btn.disabled=true;const{error}=await db.from('procedures').insert(rec);btn.disabled=false;if(error){alert(error.message);return;}await loadAll();currentPatient=patients.find(p=>p.id===currentPatient.id);}
   closeModal('ovProc');renderDetail();renderDash();renderFinance();toast(tr('proc_saved'));
@@ -1452,6 +1453,7 @@ function openProcModal(){
   document.getElementById('prPayLbl').textContent=L('Forma de pago','Forma de pagamento');
   document.getElementById('prInsumoLbl').textContent=L('Calcular costo por insumo (opcional)','Calcular custo por insumo (opcional)');
   document.getElementById('prInsumo').innerHTML=insumoOptionsHTML();
+  prDate.value=prDate.max=todayISO();document.getElementById('prDateLbl').textContent=L('Fecha en que se hizo','Data em que foi feito');
   prInsumoQty.value='';document.getElementById('prInsumoSuggest').textContent='—';
   document.getElementById('ovProc').classList.add('show');}
 function prCalcCost(){
