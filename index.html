@@ -244,6 +244,7 @@
 <script src="expediente.js"></script>
 <script src="historial.js"></script>
 <script src="citas.js"></script>
+<script src="cotiza.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -1206,7 +1207,7 @@ function renderDash(){
         <div class="tm">${timeOf(a.starts_at)}<div style="font-size:9.5px;font-weight:600;color:${isToday?'var(--rose2)':'var(--muted)'};letter-spacing:.3px">${dayLabel(a.starts_at)}</div></div>
         ${p?`<div class="avatar" style="width:34px;height:34px;font-size:13px">${avatarHTML(p)}</div>`:''}
         <div><div class="tn">${p?esc(p.full_name):'—'}</div><div class="tt">${esc(a.treatment||'')}${p&&noAnam(p.id)?' · <span style="color:#d98e2b">⚠ '+L('sin anamnesis','sem anamnese')+'</span>':''}</div></div>
-        ${isToday&&p&&live(a)?`<button class="btn sm st" onclick="event.stopPropagation();startAtt('${a.id}')">${a.status==='en_consulta'?L('Continuar','Continuar'):L('Comenzar','Começar')}</button>`:`<span class="st stag" style="${stC[a.status]||''}">${stl(a.status)}</span>`}</div>`;
+        ${isToday&&p&&live(a)?`<button class="btn sm st" onclick="event.stopPropagation();startAtt('${a.id}')">${L('Cotizar','Cotizar')}</button>`:`<span class="st stag" style="${stC[a.status]||''}">${stl(a.status)}</span>`}</div>`;
     }).join(''):`<div class="empty">${L('Sin citas próximas — buen momento para follow-ups ✨','Sem consultas próximas — bom momento para follow-ups ✨')}</div>`}
   </div>
   `;
@@ -1551,7 +1552,7 @@ function renderDetail(){
       ${urgent?`<div class="clock" style="margin-top:8px"><div class="ring" style="background:${urgent.status==='over'?'rgba(230,120,120,.14)':'rgba(201,166,107,.15)'}">🕐</div><div><div class="cn">${urgent.c.label}</div><div class="cs">${urgent.status==='over'?L('vencido hace ','vencido há ')+(-urgent.left)+L(' días',' dias'):L('vence en ','vence em ')+urgent.left+L(' días',' dias')}</div></div></div>`:''}
       <div style="display:flex;gap:8px;margin-top:14px;width:100%;flex-wrap:wrap">
         ${p.phone?`<button class="wa" onclick="window.open(waLink(currentPatient),'_blank')">💬 WhatsApp</button>`:''}
-        <button class="btn" style="flex:1;min-width:150px" onclick="walkIn('${p.id}')">${L('Comenzar atención','Começar atendimento')}</button>
+        <button class="btn" style="flex:1;min-width:150px" onclick="walkIn('${p.id}')">${L('Cotizar','Cotizar')}</button>
         <button class="btn ghost" onclick="startQuoteFor('${p.id}')">+ ${L('Cotización','Cotização')}</button>
         <button class="btn ghost" onclick="openProcModal()">+ ${L('Procedimiento','Procedimento')}</button>
         <button class="btn ghost" onclick="openEditPatientModal()">✏️ ${L('Editar','Editar')}</button></div>
